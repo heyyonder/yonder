@@ -7097,21 +7097,25 @@ html[data-font="mono"] :is(.attach-buttons button, .action-item, .menu-item, .di
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
 }
 /* Over the shade of the frame. */
-.scan-view p,
-.scan-view button {
+.scan-view p {
   position: relative;
   z-index: 1;
   margin: 0;
   font-size: 16px;
 }
+.scan-close {
+  z-index: 1;
+}
 .scan-link {
-  position: absolute !important;
+  position: absolute;
+  z-index: 1;
   bottom: calc(env(safe-area-inset-bottom) + 28px);
   height: 44px;
   padding: 0 18px;
   border: none;
   background: none;
   color: #ffffff;
+  font-size: 16px;
   font-weight: 600;
 }
 
