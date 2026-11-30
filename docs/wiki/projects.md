@@ -68,6 +68,9 @@ folder.
 - Two config files on the Mac hold the settings, so that the user or a
   Claude Code agent can change any of them by hand, from any device:
   each agent runs on the Mac.
+- `~/.config/yonder/keybindings.json` holds the key bindings that the
+  user changed, such as `{ "settingsKey": "cmd+k" }`. The defaults are in
+  `bridge/settings/keys.json` (see Keys in `talking.md`).
 - `~/.config/yonder/config.json` holds the settings of the Mac (the
   bridge), for all the devices: `preview` (the Tunnel row), `models` and
   `efforts` (the ranges, such as `["haiku", "fable"]` and
