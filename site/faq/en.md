@@ -2,7 +2,7 @@
 
 <!-- The FAQ of yonder.so and the facts of the question box there. The site builds its FAQ from this file, so write each
 answer as it shows: a "## question", then the bold lead, then one line of detail. Links are plain markdown; a link to
-/docs/ or another path is a page of yonder.so. The site keeps the translations, keyed by the English text. -->
+/docs/ or another path is a page of yonder.so. Each faq/<lang>.md has the same items in the same order. -->
 
 ## What is Yonder?
 

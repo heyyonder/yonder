@@ -48,8 +48,8 @@ import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef 
 // The compiled bridge of a downloaded app carries a copy of the README for about_yonder. CLAUDE.md and the wiki stay out
 // of the public download, because they name the owner, the city and the servers. From source, the bridge reads them.
 import README from "../README.md" with { type: "file" };
-// The questions and answers of yonder.so (site/faq.md): the same answers on the site and in a call.
-import FAQ from "../site/faq.md" with { type: "file" };
+// The questions and answers of yonder.so (site/faq/en.md): the same answers on the site and in a call.
+import FAQ from "../site/faq/en.md" with { type: "file" };
 // The icon of Yonder, for the ~/Yonder project (homeProject), which is an empty folder with no icon of its own.
 import YONDER_ICON from "../public/favicon.svg" with { type: "file" };
 // The schema of the Settings (/settings): the phone draws each row from it.

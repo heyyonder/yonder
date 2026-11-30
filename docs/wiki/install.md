@@ -375,8 +375,8 @@
   --compile` into `src-tauri/binaries/`. It puts the bridge in the
   bundle (`externalBin`), and it builds the app with `YONDER_RELEASE`,
   so `launch_bridge` in `src-tauri/src/main.rs` starts that binary. The
-  binary has a copy of `README.md` and `site/faq.md` in it, for
-  `about_yonder`. From source, the topic `faq` gives `site/faq.md`, the
+  binary has a copy of `README.md` and `site/faq/en.md` in it, for
+  `about_yonder`. From source, the topic `faq` gives `site/faq/en.md`, the
   questions and answers that yonder.so also builds its FAQ from. It does
   not have `CLAUDE.md` or this wiki, because a public download must not
   carry the private setup of the maintainers.
