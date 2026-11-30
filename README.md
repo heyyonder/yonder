@@ -154,24 +154,12 @@ flowchart LR
   bridge --> agents["Your agents"]
 ```
 
-**Connect the Claude app**
-
-1. In Yonder, open **Settings › Environments › MCP**, and tap **Copy**. Or
-   tell an agent: "connect Claude".
-2. In Claude, open **Customize › Connectors › Add › Add custom connector**.
-3. Paste the address, and type the code that Yonder shows.
-
-Now ask Claude, also in its voice mode: "What are my agents doing?" or
+Ask Claude, also in its voice mode: "What are my agents doing?" or
 "Start an agent in the shop workspace that fixes the checkout button."
 
-**Connect a local agent**
-
-```sh
-claude mcp add --scope user --transport http yonder http://127.0.0.1:7787/mcp
-```
-
-Each agent that Yonder starts already has the Yonder tools. The list of
-tools is in [The MCP server](docs/mcp.md).
+[The MCP server](docs/mcp.md) tells how to connect the Claude app or a
+local client, and lists the tools. Each agent that Yonder starts already
+has the Yonder tools.
 
 ## How it works
 
