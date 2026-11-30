@@ -105,7 +105,7 @@ later in a terminal.
 
 Yonder works with the agents that you already use: **Claude Code, Codex,
 OpenCode, Cursor, Hermes, Copilot, Antigravity and Grok Build**, on your
-own plans and logins.
+own accounts and logins.
 
 ### Workspaces and profiles
 
@@ -216,8 +216,10 @@ On Omarchy, the Linux app also puts Yonder in the bar. The
 [Omarchy plugin](https://github.com/heyyonder/omarchy-yonder) is that bar widget, and another way to install the same
 app.
 
-Yonder is free and open source. The agents use your own CLI plans and
-logins. Voice is optional: [set it up](docs/voice/README.md) with the
+Yonder is free and open source under the MIT license, with no paid plans.
+You bring your own agents, such as Claude Code or Codex, with your own
+accounts. The questions and answers of the site are in
+[site/faq.md](site/faq.md). Voice is optional: [set it up](docs/voice/README.md) with the
 provider that you choose, or with your own system.
 
 ## Documentation
