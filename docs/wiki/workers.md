@@ -79,6 +79,8 @@ terminal whose program reports its state with OSC 7501 shows as an agent of the 
 - **Limit: a terminal on another machine (`machine/t7`) does not show,** because a "/" in the ID of an agent means a
   sub-agent in the bridge.
 - **Limit: the `socket` setting of the config of herdr-core and the named pipe of Windows are not read.**
+- **Limit: a menu that the program does not report as blocked takes the Enter of a message.** Claude Code reports
+  `done` while its "Teach auto mode" menu shows, so a message picks an item there.
 - **Limit: Herdr TUI is a different server with a different API, and Yonder does not read it.**
 
 ## Sign-in and profiles

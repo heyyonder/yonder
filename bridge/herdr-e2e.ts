@@ -35,6 +35,27 @@ const hc = (...args: string[]) => {
 const report = (fields: string) => `printf '\\033]7501;${fields}\\033\\\\'`;
 const b64 = (s: string) => Buffer.from(s).toString("base64");
 
+// SHOTS=<folder>: pictures of the list and of a chat of a herdr agent, in the screen that the test bridge serves.
+async function shots(base: string, dir: string) {
+  const { chromium } = await import("playwright-core");
+  const browser = await chromium.launch({ timeout: 30_000 });
+  try {
+    const page = await browser.newPage({ viewport: { width: 420, height: 860 }, deviceScaleFactor: 2 });
+    // The first start of the app is done.
+    await page.addInitScript(() => (localStorage.setItem("onboarded", "on"), localStorage.setItem("welcomed", "1")));
+    await page.goto(base, { waitUntil: "networkidle", timeout: 30_000 });
+    await page.getByRole("tab", { name: /Done/ }).first().click({ timeout: 10_000 });
+    await page.getByText("herdr").first().waitFor({ timeout: 15_000 });
+    await page.screenshot({ path: join(dir, "herdr-list.png") });
+    await page.getByRole("tab", { name: /Agents/ }).first().click();
+    await page.getByText("work", { exact: true }).first().click({ timeout: 10_000 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: join(dir, "herdr-chat.png") });
+  } finally {
+    await browser.close();
+  }
+}
+
 let bridge: ReturnType<typeof Bun.spawn> | undefined;
 try {
   hc("run", "--bg", "--name", "ask", "sh", "-c", `${report(`state=blocked:app=test:kind=permission:title=${b64("Allow rm")}:msg=${b64("Delete the file?")}`)}; sleep 600`);
@@ -50,6 +71,8 @@ try {
   writeFileSync(join(bin, "claude"), `#!/bin/sh\ncase "$1" in\n  agents) cat ${JSON.stringify(join(bin, "agents.json"))} ;;\n  --version) echo "2.1.332 (Claude Code)" ;;\n  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
 
   const socket = join(state, "herdr-core", "e2e", "e2e.sock");
+  mkdirSync(join(home, ".config", `yonder-${PORT}`), { recursive: true });
+  writeFileSync(join(home, ".config", `yonder-${PORT}`, "phone.json"), JSON.stringify({ onboarded: "on" }));
   bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], {
     env: { ...process.env, HOME: home, YONDER_PORT: String(PORT), PATH: `${bin}:${process.env.PATH}`, HC_SOCKET: socket },
     stdout: "ignore",
@@ -84,6 +107,11 @@ try {
   await call("message_worker", { worker: String(work.num), message: "hello from yonder" });
   const screen = Bun.spawnSync([HC, "read", "work"], { env: hcEnv }).stdout.toString();
   assert(screen.includes("got hello from yonder"), "a message goes into the real terminal");
+  // The screen sends with the ID of the agent and reads its chat from /conversation.
+  await call("message_worker", { worker: work.id, message: "second" });
+  const chat = await fetch(`${BASE}/conversation?worker=${work.id}`).then((r) => r.json());
+  assert(Array.isArray(chat) && chat.length === 1 && chat[0].text.includes("got hello from yonder"), "the chat of the screen is the screen of the terminal");
+  if (process.env.SHOTS) await shots(BASE, process.env.SHOTS);
   const got = await call("get_worker", { worker: String(work.num) });
   assert(JSON.stringify(got).includes("got hello from yonder"), "get_worker reads the screen of the terminal");
   let after: Row | undefined;

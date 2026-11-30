@@ -2364,7 +2364,9 @@ async function readSessions(all: Agent[], terminals: Herdr.Terminal[] = []): Pro
   const inHerdr = new Map(all.flatMap((a) => { const t = termOf(a); return t ? [[t.address, a] as const] : []; }));
   const screens = terminals.filter((t) => !inHerdr.has(t.address));
   // A session that ended gives its number back.
-  const keys = [...list.map((s) => s.sessionId), ...screens.map((t) => `hc:${t.address}`)];
+  // While the connection to herdr-core starts, such as after a restart of the bridge, its agents keep their numbers.
+  const kept = Herdr.starting() ? Object.keys(state.numbers).filter((k) => k.startsWith("hc:")) : [];
+  const keys = [...list.map((s) => s.sessionId), ...screens.map((t) => `hc:${t.address}`), ...kept];
   const before = JSON.stringify(state.numbers);
   state.numbers = Object.fromEntries(keys.filter((k) => state.numbers[k]).map((k) => [k, state.numbers[k]]));
   for (const k of keys) state.numbers[k] ||= freeNum();

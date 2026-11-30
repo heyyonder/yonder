@@ -104,6 +104,8 @@ let lastError = "";
 // The actions that this herdr-core offers: each one is off when its method is missing.
 export const can = (method: string) => methods.has(method);
 export const connected = () => !!calls && !connecting;
+// The connection starts now: the list is empty for a moment, but the agents did not go.
+export const starting = () => connecting;
 
 function stop() {
   const [c, e] = [calls, events];
@@ -156,7 +158,7 @@ async function start(path: string, onBlocked: (t: Terminal) => void) {
     else if (p.type === "status") {
       const was = t.status?.state;
       Object.assign(t, p.data);
-      if (t.status?.state === "blocked" && was !== "blocked") onBlocked(t);
+      if (t.status?.state === "blocked" && was !== "blocked" && !t.address.includes("/")) onBlocked(t);
     }
   }, () => e === events && stop());
   events = e;
@@ -191,6 +193,8 @@ export const asks = (t: Terminal) => [t.status?.title, t.status?.msg].filter(Boo
 export async function send(address: string, text: string) {
   const blocked = (t?: Terminal) => new Error(`It waits for an answer in its terminal (${t ? asks(t) : "blocked"}). Answer it in herdr, then send the message.`);
   const t = terms.get(address);
+  // The program ended and a shell is in front: the text would run there as a command.
+  if (events && !t?.status) throw new Error("Its program ended, so the message does not go into the terminal.");
   if (t?.status?.state === "blocked") throw blocked(t);
   try {
     await need("terminal.send").call("terminal.send", { terminal: address, text }, 90_000);
