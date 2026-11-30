@@ -1,6 +1,7 @@
 # Voice
 
-The call setups of Yonder, one folder for each setup. A setup has its part
+The call setups of Yonder, one folder for each setup, as `bridge/runtimes/`
+has one file for each agent CLI. A setup has its part
 in the app, its part in the bridge, and the files that it runs on the
 computer.
 
