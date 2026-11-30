@@ -152,8 +152,10 @@ export function adoptTools(plugins: string, home = HOME) {
 }
 
 // The folder of the plugins. `move` is false for a check bridge, which leaves the folders of the user as they are.
+let MOVE = false;
 export function hostTools(plugins: string, move: boolean) {
   PLUGINS = plugins;
+  MOVE = move;
   if (move) adoptTools(plugins);
 }
 
@@ -182,7 +184,7 @@ export function installTool(id: string, env: Record<string, string | undefined>,
         if (t.text) mkdirSync(join(PLUGINS, id, "skills", id), { recursive: true }), writeFileSync(join(PLUGINS, id, "skills", id, "SKILL.md"), t.text);
         if (t.skills.length) manifest(PLUGINS, id);
         // The template of The Mind has its skills in its own folder.
-        if (t.marker) adoptTools(PLUGINS);
+        if (t.marker && MOVE) adoptTools(PLUGINS);
       } catch (e) {
         err = (e as Error).message;
       }

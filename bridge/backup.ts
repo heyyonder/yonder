@@ -65,8 +65,10 @@ export const PENDING = "import-keys";
 const SECRET_CONFIG = ["port", "token", "computerName", "trustedLinkSources"];
 const STATE_KEYS = ["extra", "starred", "hidden", "abouts", "schedules", "reminders"] as const;
 const TEXT_FILES = ["talk.md", "settings.json", "keybindings.json"];
-// The folders that go along whole: the screens, the skills (bridge/skill.ts) and the plugins. A file that is here already stays.
+// The folders that go along: the screens, the skills (bridge/skill.ts) and the plugins. A file that is here already stays.
+// A plugin can hold a key, in .mcp.json or .env, so without keys only its skills and its manifest go along (`open`).
 const DIRS = ["ui", "skills", "plugins"];
+const open = (path: string) => !path.startsWith("plugins/") || /^plugins\/[^/]+\/(skills|\.claude-plugin)\//.test(path);
 const MAX_FILE = 2_000_000;
 
 export type Setup = {
@@ -101,9 +103,11 @@ export function exportSetup(dir: string, now: { config: Record<string, any>; pho
   for (const k of STATE_KEYS) if (now.state[k] !== undefined) state[k] = structuredClone(now.state[k]);
   if (!keys) stripKeys(config, state);
   const files: Record<string, string> = {};
-  const paths = [...TEXT_FILES.map((f) => join(dir, f)), ...DIRS.flatMap((d) => walk(join(dir, d))).filter((p) => !/[\\/](node_modules|\.git)[\\/]/.test(p)), ...(keys ? KEY_FILES.map((f) => join(dir, f)) : [])];
-  for (const path of paths)
-    if (existsSync(path) && statSync(path).size <= MAX_FILE) files[relative(dir, path).split(sep).join("/")] = readFileSync(path).toString("base64");
+  const paths = [...TEXT_FILES.map((f) => join(dir, f)), ...DIRS.flatMap((d) => walk(join(dir, d))), ...(keys ? KEY_FILES.map((f) => join(dir, f)) : [])];
+  for (const path of paths) {
+    const name = relative(dir, path).split(sep).join("/");
+    if (existsSync(path) && statSync(path).size <= MAX_FILE && !/\/(node_modules|\.git)\//.test(name) && (keys || open(name))) files[name] = readFileSync(path).toString("base64");
+  }
   return { yonder: "setup", version: 1, exported: new Date().toISOString(), keys, config, phone: structuredClone(now.phone), state, files };
 }
 
@@ -183,7 +187,7 @@ export function planImport(
   for (const [path, b64] of Object.entries(setup.files ?? {})) {
     const key = KEY_FILES.includes(path);
     if (path.split("/").includes("..") || path.startsWith("/") || !(key || TEXT_FILES.includes(path) || DIRS.includes(path.split("/")[0]))) skipped.push(`${path} (not a file of the setup)`);
-    else if (key && !keys) skipped.push(`${path} (only with keys)`);
+    else if ((key || !open(path)) && !keys) skipped.push(`${path} (only with keys)`);
     else if (DIRS.includes(path.split("/")[0]) && read(path)) continue;
     else if (path === ".env") files[path] = Buffer.from(mergeEnv(read(path)?.toString() ?? "", Buffer.from(b64, "base64").toString()));
     else files[path] = Buffer.from(b64, "base64");

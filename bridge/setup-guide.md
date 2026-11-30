@@ -51,9 +51,12 @@ the user asks for them in words.
    starts finds them. Ask if the sessions that the user starts in a
    terminal must find them too. If yes, send `POST {bridge}/skills` with
    `{"cli":"<id>"}` for each CLI that the user has: it writes one small
-   skill `yonder` into the skills folder of that CLI, which points to
-   the skills of Yonder. `{"cli":"<id>","on":false}` removes it, and
-   `curl -s {bridge}/skills` lists the skills and the pointers.
+   skill `yonder`, which points to the skills of Yonder. Claude Code and
+   Hermes get it in their own skills folder. Each other CLI gets it in
+   `~/.agents/skills`, the folder that the CLIs share. Codex reads that
+   folder; tell the user that another CLI may not.
+   `{"cli":"<id>","on":false}` removes it, and `curl -s {bridge}/skills`
+   lists the skills and the pointers.
 3. **The permissions.** Ask how much an agent can do with no question.
    For Claude Code: `POST {bridge}/mode` with `{"mode":"<mode>"}`, where
    the mode is `bypassPermissions`, `auto` or `acceptEdits`. For another

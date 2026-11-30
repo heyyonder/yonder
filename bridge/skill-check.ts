@@ -102,6 +102,7 @@ try {
   ok(ingest.startsWith("---\nname: ingest") && ingest.split(`\nThe Mind is the folder ${join(home, "mind")}.`).length === 2 && ingest.endsWith("Read raw/.\n"), "a skill of The Mind names its folder, once");
   ok(existsSync(join(config, "mod/skills/yonder-page/SKILL.md")), "Yonder's own plugin links to the skills, for Claude Code");
   ok(hasPointer(home, "claude") && !hasPointer(home, "codex"), "the pointer takes the place of yonder-screens in Claude Code, and no other CLI gets one");
+  ok(/^description: .*yonder:mine, .*the-mind:ingest\.$/m.test(readFileSync(join(home, ".claude/skills/yonder/SKILL.md"), "utf8")), "the description of the pointer names each skill, so a CLI in a terminal knows when to use it");
   const list = index(config);
   ok(list.includes("- `the-mind:ingest`: Ingest a source. File: ") && readFileSync(join(config, "skills/INDEX.md"), "utf8") === list, "INDEX.md lists each skill");
   ok(expand(config, "/yonder:mine a page").endsWith("follow it. a page") && expand(config, "/none:x y") === "/none:x y" && expand(config, "see /yonder:mine") === "see /yonder:mine", "a skill name at the start of a prompt becomes the order to read its file");

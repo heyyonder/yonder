@@ -74,7 +74,8 @@ export function skills(config: string): Skill[] {
 export const rule = (config: string) =>
   `Yonder hosts its own skills in ${join(config, "skills")}, and the skills of each plugin in ${join(config, "plugins", "<plugin>", "skills")}. ` +
   `To make a new skill for Yonder, write ${join(config, "skills", "<name>", "SKILL.md")}, with \`name\` and \`description\` in its front matter. ` +
-  "Never write a skill of Yonder into the skills folder of a CLI, such as ~/.claude/skills.";
+  "Never write a skill of Yonder into the skills folder of a CLI, such as ~/.claude/skills. " +
+  `${join(config, "skills", "INDEX.md")} lists each skill, and tells how to give the sessions of a CLI in a terminal a pointer to them.`;
 
 // The list of the skills, which is INDEX.md and the part of the prompt for a CLI that does not load the skills itself.
 // It writes INDEX.md again when the list changed, so a new skill of the user is in it at the next agent.
@@ -84,7 +85,10 @@ export function index(config: string) {
     "Yonder hosts these skills for each agent, in each CLI. Each line gives the name of a skill, when to use it, and its file. " +
     "Before a task that a skill covers, read its file, and follow it.\n\n" +
     skills(config).map((s) => `- \`${s.name}\`: ${s.description} File: ${s.file}`).join("\n") +
-    `\n\n${rule(config)}\n`;
+    `\n\n${rule(config)}\n\n` +
+    "A session that the user starts in a terminal finds these skills through a pointer, one skill `yonder` in the skills folder of its CLI. " +
+    'When the user asks for it, send `curl -s -X POST "${YONDER_BRIDGE:-http://127.0.0.1:7787}/skills" -d \'{"cli":"<id>"}\'`, ' +
+    'with the id of the CLI, such as `claude`, `codex` or `hermes`. `{"cli":"<id>","on":false}` removes it.\n';
   const file = join(config, "skills/INDEX.md");
   try {
     if (!existsSync(file) || readFileSync(file, "utf8") !== text) mkdirSync(dirname(file), { recursive: true }), writeFileSync(file, text);
@@ -101,7 +105,9 @@ export function expand(config: string, prompt: string) {
 }
 
 // The pointer for the sessions that the user starts in a terminal: one skill "yonder" in the skills folder of the CLI.
-// Claude Code and Hermes have their own folder. Codex and each other CLI read the shared folder ~/.agents/skills.
+// Claude Code and Hermes have their own folder. Each other CLI gets the shared folder ~/.agents/skills, which Codex
+// reads. A CLI picks a skill by its description, so the description names each skill of Yonder: `installSkills` writes
+// it again at each start.
 const pointerFile = (home: string, cli: string) =>
   join(cli === "claude" ? join(home, ".claude") : cli === "hermes" ? process.env.HERMES_HOME || join(home, ".hermes") : join(home, ".agents"), "skills/yonder/SKILL.md");
 export const hasPointer = (home: string, cli: string) => existsSync(pointerFile(home, cli));
@@ -112,7 +118,8 @@ export function pointer(config: string, home: string, cli: string, on: boolean) 
   writeFileSync(
     file,
     "---\nname: yonder\n" +
-      "description: Find and use the skills of Yonder, the app that runs coding agents by voice. Use when a task names Yonder, or a screen, a theme, a page, a plugin or a skill of Yonder, and when the user asks for a new skill for Yonder.\n" +
+      "description: Find and use the skills of Yonder, the app that runs coding agents by voice. Use when a task names Yonder, or a screen, a theme, a page, a plugin or a skill of Yonder, when the user asks for a new skill for Yonder, " +
+      `and when a task fits one of these skills - ${skills(config).map((s) => s.name).join(", ").slice(0, 600)}.\n` +
       "---\n\n# The skills of Yonder\n\n" +
       "Yonder writes this file. Yonder keeps its skills in its own folder, not in the folder of this CLI.\n\n" +
       `1. Read ${join(config, "skills/INDEX.md")}. It lists each skill: the name, when to use it, and its file.\n` +

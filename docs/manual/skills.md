@@ -45,8 +45,13 @@ plugin. Read [the plugins](../../plugins/README.md).
 - **A session that you start in a terminal.** Yonder is not there, so
   the CLI needs a pointer: one small skill named `yonder` in the skills
   folder of the CLI, which tells the agent to read `INDEX.md`. The setup
-  of Yonder offers it. To add it later, ask an agent: "Add the pointer
-  to the skills of Yonder for Codex."
+  of Yonder offers it. To add it later, ask an agent of Yonder: "Add the
+  pointer to the skills of Yonder for Codex." Or send it yourself, with
+  the id of the CLI (`on: false` removes it):
+
+  ```sh
+  curl -s -X POST http://127.0.0.1:7787/skills -d '{"cli":"codex"}'
+  ```
 
 | CLI | The pointer |
 | --- | --- |
@@ -54,8 +59,12 @@ plugin. Read [the plugins](../../plugins/README.md).
 | Hermes | `~/.hermes/skills/yonder/` |
 | Codex and each other CLI | `~/.agents/skills/yonder/`, the folder that the CLIs share |
 
-A CLI that does not read the shared folder does not see the pointer in a
-terminal. Its agents in Yonder still get the skills.
+Codex reads the shared folder. A CLI that does not read it does not see
+the pointer in a terminal. Its agents in Yonder still get the skills.
+
+The export of your setup takes your skills and the skills of your plugins
+along. The other files of a plugin go only with keys, because a plugin
+can hold a key.
 
 ## An older Yonder
 
