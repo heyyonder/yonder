@@ -1,6 +1,7 @@
 // Check that the docs point at real files: `bun run check-docs`. The docs stay short and link to the code, so a file
 // that moves or goes must fail here, not leave a dead link. It checks each relative link of a Markdown file, with its
-// #anchor in a Markdown target, each path of a doc that a tracked file names, that docs/wiki/index.md lists each
+// #anchor in a Markdown target, each path of a doc that a tracked file names, each file of the code that a doc names in backticks, that
+// docs/wiki/index.md lists each
 // file of the wiki, and that each page of the manual has its row in docs/manual/README.md and its line in
 // bridge/manual.ts (about_yonder gives these pages). It needs no network.
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -47,6 +48,10 @@ for (const file of files) {
     if (file.startsWith("ios/") || file.startsWith("android/")) return;
     for (const m of line.matchAll(/(?<![\w./-])docs\/[\w./-]+\.md\b/g))
       if (!existsSync(join(ROOT, m[0]))) bad.push(`${at}: no file ${m[0]}`);
+    // A doc names a file of the code in backticks. The file must exist, so a moved file fails here. Not a build output.
+    if (file.endsWith(".md"))
+      for (const m of line.matchAll(/`((?:bridge|src|src-tauri|ios|android|omarchy|windows|relay|updates|themes|plugins|site)\/[\w./-]+\.[a-z]{1,5})`/g))
+        if (!/\/(target|build|out|dist)\//.test(m[1]) && !existsSync(join(ROOT, m[1]))) bad.push(`${at}: no file ${m[1]}`);
   });
 }
 

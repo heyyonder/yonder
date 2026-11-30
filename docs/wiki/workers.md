@@ -1,7 +1,7 @@
 # Workers
 
 A worker is one agent: a session of Claude Code or of another CLI that the bridge starts and follows. The code:
-`bridge/main.ts`, `bridge/clis.ts`, `bridge/acp-host.ts`, `bridge/logins.ts`, `bridge/schedule.ts`.
+`bridge/main.ts`, `bridge/runtimes/` (one file for each CLI, `logins.ts` and `acp/`), `bridge/schedule.ts`.
 
 ## Claude Code sessions
 
@@ -33,9 +33,9 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
 ## Agents in other CLIs
 
 - **All the CLIs have one structure: an agent keeps running when the bridge or the app restarts.** A CLI with ACP runs
-  in the ACP host (`bridge/acp-host.ts`), a detached process. Each other CLI runs one detached process for each turn.
+  in the ACP host (`bridge/runtimes/acp/host.ts`), a detached process. Each other CLI runs one detached process for each turn.
 - **Claude Code stays on `claude --bg`, not ACP,** because its ACP adapter is built on the Agent SDK (see "Claude Code
-  sessions"). The ACP registry (`bridge/registry.ts`) leaves Claude out for the same reason.
+  sessions"). The ACP registry (`bridge/runtimes/acp/registry.ts`) leaves Claude out for the same reason.
 - **"Gemini" means Antigravity,** because Google moved its personal users from Gemini CLI to the Antigravity CLI.
 - **Yonder asks no person about a permission of an ACP agent yet.** Full access allows once, and each other mode
   refuses once. "Always" would write a rule into the settings of the CLI.
@@ -119,6 +119,9 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   The key of a source never leaves the computer, and the link cannot set the mode or the model.
 - **The "Open in Yonder" link of an issue is not signed,** because GitHub drops a `yonder://` link from the text of an
   issue. So it carries only the address of the issue, and the bridge writes the prompt.
+- **The page does not know the kinds of task links: it gives each `yonder://` link that it does not handle to the
+  bridge (`/link`), and the bridge decides.** The Mac keeps an older screen while a box has text or a call is live,
+  and the bridge is never older than the screen. So a new kind of task link needs no newer screen.
 
 ## Secrets from 1Password
 
