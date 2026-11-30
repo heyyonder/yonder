@@ -7580,7 +7580,7 @@ function findIcon(root: string) {
 
 // The slash commands that the prompt box of the app offers: the skills and the custom commands
 // of the user, of the project and of each enabled plugin, then the built-in commands of Claude Code.
-// A background session shows a built-in command on its own screen, so `terminal` opens it in Ghostty.
+// A background session shows a built-in command on its own screen, so `terminal` opens it in the terminal (the Terminal setting).
 // An agent of another CLI gets only the skills of that CLI (Cli.skills).
 type Command = { name: string; description: string; terminal?: boolean };
 const BUILTINS: Command[] = [
@@ -7604,7 +7604,7 @@ const BUILTINS: Command[] = [
     ["doctor", "Check the install of Claude Code."],
     ["login", "Sign in to an Anthropic account."],
     ["logout", "Sign out of the Anthropic account."],
-  ].map(([name, description]) => ({ name, description: `${description} Opens in Ghostty.`, terminal: true })),
+  ].map(([name, description]) => ({ name, description: `${description} Opens in the terminal.`, terminal: true })),
 ];
 
 // The name and the first sentence of the description in the frontmatter of a SKILL.md or a command file.

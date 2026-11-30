@@ -83,8 +83,9 @@ The code: `bridge/terminal.ts`. The Terminal setting in General picks the termin
   `public.unix-executable` as a shell, and neither one has a flag that runs a command in a new window.
 - **WezTerm, kitty and Alacritty start as a new copy (`open -na`) with their own flags.** The copy
   starts through Launch Services, so it does not depend on the process of the bridge.
-- **Default on Windows: `start`.** It opens the default terminal app of Windows 11, or a console window on Windows 10.
-  Windows Terminal in the setting opens `wt` with the title of the agent.
+- **Default on Windows: Windows Terminal (`wt`), else a console window (`start`).** Windows Terminal is the default
+  terminal app of Windows 11. `wt` hands the tab to the app of Windows Terminal, so the tab stays open when the bridge
+  restarts. A console window of `start` is a child of the bridge, which can end with the bridge (windows.md).
 - **Default on Linux: `xdg-terminal-exec`, else the first terminal of a short list.** Nobody has tried the flags of
   each terminal on each desktop.
 

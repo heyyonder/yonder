@@ -14,6 +14,7 @@ const WINDOWS = process.platform === "win32";
 // Mac: each app with `args` starts as a new copy (`open -na`) with these flags. Ghostty and Terminal get a new tab or
 // window through their AppleScript. Each other app gets an executable script, which each of them opens as a shell
 // (public.unix-executable, role Shell, in its Info.plist).
+// shortcut: only Ghostty, Terminal and Warp were tried. Fix the flags of an app when a user of it says it fails.
 type MacTerm = { id: string; name: string; app: string; bundle: string; args?: (cwd: string, argv: string[]) => string[] };
 const MAC_TERMS: MacTerm[] = [
   { id: "ghostty", name: "Ghostty", app: "Ghostty.app", bundle: "com.mitchellh.ghostty" },
@@ -59,7 +60,7 @@ function macDefault(): string {
 export function terminals(): { id: string; name: string }[] {
   if (MAC) return MAC_TERMS.filter(macApp).map(({ id, name }) => ({ id, name }));
   if (LINUX) return LINUX_TERMS.filter(([p]) => Bun.which(p)).map(([p]) => ({ id: p, name: p }));
-  if (WINDOWS) return Bun.which("wt") ? [{ id: "wt", name: "Windows Terminal" }] : [];
+  if (WINDOWS) return [...(Bun.which("wt") ? [{ id: "wt", name: "Windows Terminal" }] : []), { id: "console", name: "Console window" }];
   return [];
 }
 
@@ -77,6 +78,7 @@ export function terminalName(choice: string): string {
   const picked = terminals().find((t) => t.id === choice);
   if (picked) return picked.name;
   if (LINUX) return Bun.which("xdg-terminal-exec") ? "" : (LINUX_TERMS.find(([p]) => Bun.which(p))?.[0] ?? "");
+  if (WINDOWS) return terminals()[0].name;
   return "";
 }
 
@@ -86,9 +88,10 @@ const q = (a: string) => `'${a.replaceAll("'", `'\\''`)}'`;
 export async function inTerminal(cwd: string, argv: string[], title: string, choice: string, env: Record<string, string | undefined>) {
   const quiet = { env, stdio: ["ignore", "ignore", "ignore"] as ["ignore", "ignore", "ignore"] };
   if (WINDOWS) {
-    // `start` opens the default terminal app of Windows 11, or a console window on Windows 10.
-    // `start` takes the first quoted word as the title, so its command line is written here, not quoted by Bun.
-    const wt = choice === "wt" && Bun.which("wt");
+    // "auto": Windows Terminal, the default terminal app of Windows 11, else a console window. The window of `start`
+    // follows the default terminal app of Windows. `start` takes the first quoted word as the title, so its command
+    // line is written here, not quoted by Bun.
+    const wt = choice !== "console" && Bun.which("wt");
     const w = (a: string) => (/[\s"]/.test(a) ? `"${a}"` : a);
     if (wt) Bun.spawn([wt, "-d", cwd, "--title", title, ...argv], quiet);
     else Bun.spawn(["cmd", `/c start "${title}" /d "${cwd}" ${argv.map(w).join(" ")}`], { ...quiet, windowsVerbatimArguments: true });
