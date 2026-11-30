@@ -47,6 +47,13 @@ the user asks for them in words.
    card to sign in shows in Yonder. For its model and its effort, send
    `{"id":"<id>","model":"<model>","effort":"<effort>"}`. The row of the
    CLI lists `models` and `efforts`, and `""` gives the default.
+   Yonder hosts its skills in its own folder, and each agent that Yonder
+   starts finds them. Ask if the sessions that the user starts in a
+   terminal must find them too. If yes, send `POST {bridge}/skills` with
+   `{"cli":"<id>"}` for each CLI that the user has: it writes one small
+   skill `yonder` into the skills folder of that CLI, which points to
+   the skills of Yonder. `{"cli":"<id>","on":false}` removes it, and
+   `curl -s {bridge}/skills` lists the skills and the pointers.
 3. **The permissions.** Ask how much an agent can do with no question.
    For Claude Code: `POST {bridge}/mode` with `{"mode":"<mode>"}`, where
    the mode is `bypassPermissions`, `auto` or `acceptEdits`. For another
