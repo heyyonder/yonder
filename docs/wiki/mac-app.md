@@ -38,7 +38,8 @@
   The first screen of a phone with no pairing has the plain link
   `yonder.so/download` to install Yonder on the computer, with one Share
   button (the share sheet of the system, or a copy where the web view
-  has none), and Scan the code. The camera alert of the system gives the
+  has none), Scan the code, and Try the demo, which opens the app with
+  the sample tasks. The camera alert of the system gives the
   reason for the camera, so no screen comes before it. The scanner of
   the iPhone has a frame, one line and "Enter the link". The field for
   the link shows after each scan that gave no code.
@@ -87,6 +88,21 @@
     - "Talk to Yonder" shows on a phone when the computer has a voice
       key, and starts a call.
     - "Use Yonder from Claude" opens Settings › MCP.
+  - The demo (`src/demo.ts`). A new user does not start on an empty
+    list. The lists show five sample tasks, under a card "Demo", in two
+    cases: a phone with no computer (Try the demo on its first screen),
+    and a computer with no task, no other computer and no CLI that is
+    installed and signed in, after its first poll. There the card has
+    Connect an agent, which opens Settings › Agents.
+    - The samples are data of the screen. `demo` in `src/App.tsx` puts
+      them in place of the rows at render. They are never in `workers`,
+      so the poll, the actions and the voice read only the real agents.
+    - A sample opens its chat through `DEMO_LINK`, whose `fetch` gives
+      the turns from the screen (`demoFetch`). No request of a sample
+      goes to the bridge. A message or an action fails with "Connect an
+      agent first."
+    - The first real task sets `demoDone` in `localStorage`, and the
+      samples do not come back.
   - The chat of that task shows "Customize Yonder with me." as its first
     message. The prompt also has a `<guide>` block, which tells the
     agent to read the guide at `GET /setup-guide`
