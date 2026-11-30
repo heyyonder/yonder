@@ -1,7 +1,8 @@
 // Check that the docs point at real files: `bun run check-docs`. The docs stay short and link to the code, so a file
 // that moves or goes must fail here, not leave a dead link. It checks each relative link of a Markdown file, with its
-// #anchor in a Markdown target, each path of a doc that a tracked file names, and that docs/wiki/index.md lists
-// each file of the wiki (about_yonder takes the topics from it). It needs no network.
+// #anchor in a Markdown target, each path of a doc that a tracked file names, that docs/wiki/index.md lists each
+// file of the wiki, and that each page of the manual has its row in docs/manual/README.md and its line in
+// bridge/manual.ts (about_yonder gives these pages). It needs no network.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 
@@ -53,6 +54,16 @@ const index = readFileSync(join(ROOT, "docs/wiki/index.md"), "utf8");
 for (const file of files)
   if (/^docs\/wiki\/[^/]+\.md$/.test(file) && file !== "docs/wiki/index.md" && !index.includes(`(${file.slice("docs/wiki/".length)})`))
     bad.push(`docs/wiki/index.md: no line for ${file}`);
+
+// Each page of the manual is in the index of the manual, and the bridge carries it for about_yonder.
+const manual = readFileSync(join(ROOT, "docs/manual/README.md"), "utf8");
+const carried = readFileSync(join(ROOT, "bridge/manual.ts"), "utf8");
+for (const file of files) {
+  const name = file.match(/^docs\/manual\/([^/]+\.md)$/)?.[1];
+  if (!name || name === "README.md") continue;
+  if (!manual.includes(`(${name})`)) bad.push(`docs/manual/README.md: no row for ${file}`);
+  if (!carried.includes(`"../${file}"`)) bad.push(`bridge/manual.ts: no line for ${file}`);
+}
 
 // Each tool that docs/mcp.md names in its table is a tool of the bridge.
 const bridge = readFileSync(join(ROOT, "bridge/main.ts"), "utf8");
