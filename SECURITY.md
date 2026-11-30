@@ -71,7 +71,7 @@ Do not open a public issue for a security problem.
 - The approvals do not hold against a program of your own OS user, such as
   an agent that runs with no permission prompts. It can read the key files
   of Yonder and give a yes itself. See "What it protects, and what it does
-  not" in [Agent secrets](docs/secrets.md).
+  not" in [Agent secrets](docs/wiki/workers.md#what-it-protects-and-what-it-does-not).
 - Each program of your OS user can read the token of the bridge, so the
   bridge cannot tell such a program from the Yonder window or an agent.
 
