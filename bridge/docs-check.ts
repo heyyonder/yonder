@@ -50,7 +50,7 @@ for (const file of files) {
       if (!existsSync(join(ROOT, m[0]))) bad.push(`${at}: no file ${m[0]}`);
     // A doc names a file of the code in backticks. The file must exist, so a moved file fails here. Not a build output.
     if (file.endsWith(".md"))
-      for (const m of line.matchAll(/`((?:bridge|src|src-tauri|ios|android|omarchy|windows|relay|updates|themes|plugins|site)\/[\w./-]+\.[a-z]{1,5})`/g))
+      for (const m of line.matchAll(/`((?:bridge|src|src-tauri|ios|android|omarchy|windows|relay|updates|themes|plugins|site|voice)\/[\w./-]+\.[a-z]{1,5})`/g))
         if (!/\/(target|build|out|dist)\//.test(m[1]) && !existsSync(join(ROOT, m[1]))) bad.push(`${at}: no file ${m[1]}`);
   });
 }
