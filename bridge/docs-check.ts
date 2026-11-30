@@ -44,9 +44,8 @@ for (const file of files) {
     // shortcut: the comments of ios/ and android/ still name docs that moved, because an edit there starts a store
     // build. Remove this line with the next native change that points them at the wiki.
     if (file.startsWith("ios/") || file.startsWith("android/")) return;
-    // docs/local/ is a folder that git ignores, and `docs/<name>.md` is a pattern in a rule, not a file.
     for (const m of line.matchAll(/(?<![\w./-])docs\/[\w./-]+\.md\b/g))
-      if (!m[0].startsWith("docs/local/") && !existsSync(join(ROOT, m[0]))) bad.push(`${at}: no file ${m[0]}`);
+      if (!existsSync(join(ROOT, m[0]))) bad.push(`${at}: no file ${m[0]}`);
   });
 }
 
