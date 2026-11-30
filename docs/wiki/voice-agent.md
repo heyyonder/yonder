@@ -113,6 +113,17 @@ user docs are in `docs/voice/`.
 - **The call shows no cost**, because ElevenLabs and Claude count it against the plans of the user.
 - **The phone reaches `/brain`, `/dictate` and `/speak` only through `PATHS` of `bridge/relay.ts`.** Else it gets 403.
 
+## Pipecat
+
+The Pipecat call has the brain of the Claude call, and a Pipecat bot on the computer hears, finds the turns and speaks.
+The code: `voice/pipecat/`.
+
+- **Yonder never picks Pipecat by itself (`voiceProvider`),** because its first call installs about 200 MB. The first
+  call answers 503 until that install is done.
+- **While the bot speaks, a frame of the microphone under 15 % of full scale goes as silence.** Else the echo of the
+  bot stops the bot.
+- **One answer of `GET /pipecat` carries 10 seconds of sound at most.** So it stays under the 1 MiB of the relay.
+
 ## The location and the abilities of the phone
 
 - **The bridge has its own `get_location`**, because the location tool of Claude does not always work.
