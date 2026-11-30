@@ -115,15 +115,16 @@ function textControl(target: EventTarget | null): HTMLInputElement | HTMLTextAre
   if (!(target instanceof HTMLInputElement) || target.readOnly || target.disabled) return null;
   return /^(text|search|url|email|password|tel)?$/.test(target.type) ? target : null;
 }
-// The screen on top that the keys move in: an open sheet (an approval, a picker), else the page on top (the Settings, a
+// The screen on top that the keys move in: an open sheet (an approval, a picker, the attach sheet), else the page on top (the Settings, a
 // section, a profile, the sign-in), else the setup. The lists and an open agent have keys of their own. Base UI keeps a
 // closed popup in the page with data-closed.
-const topLayer = () => [...document.querySelectorAll<HTMLElement>("[role=dialog]:not([data-closed])")].pop() ?? [...document.querySelectorAll<HTMLElement>(".page")].pop() ?? document.querySelector<HTMLElement>("main.setup");
+const topLayer = () => [...document.querySelectorAll<HTMLElement>(".attach-sheet:not([data-closed])")].pop() ?? [...document.querySelectorAll<HTMLElement>(".page")].pop() ?? document.querySelector<HTMLElement>("main.setup");
 // The back button of the page on top (the last one), as the back gesture of Android presses it.
 const pageBack = () => [...document.querySelectorAll<HTMLElement>(".page .page-back, .setup-back:not(:disabled)")].pop();
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
-// The rows that ↑ and ↓ move through on the lists: the agents, the apps (also in the grid) and Review of an approval.
-const ROWS = ["> .row", "> .app-grid > .row", "> .ask-row > button"];
+// The rows that ↑ and ↓ move through on the lists: the agents, the apps (the rows or the tiles of the grid) and Review of
+// an approval.
+const ROWS = ["> .row", "> .app-grid > .app-tile", "> .ask-row > button"];
 // Puts text at the cursor. The field is a controlled input, so the value goes through the prototype setter.
 function insertPaste(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
   const start = el.selectionStart ?? el.value.length;
@@ -563,7 +564,7 @@ export function App() {
         const back = openedRef.current;
         // The empty prompt box of an open conversation lets the left arrow go back, because the Mac keeps the focus there.
         const empty = step === -1 && back && el.matches(".prompt textarea") && !(el as HTMLTextAreaElement).value;
-        if (!empty && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+        if (!empty && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.closest("[role=dialog]"))) return;
         e.preventDefault();
         if (step === -1 && back) {
           setOpened("");
@@ -733,7 +734,7 @@ export function App() {
     // the page above it.
     const last = new WeakMap<Element, HTMLElement>();
     const focus = (e: FocusEvent) => {
-      const layer = (e.target as HTMLElement).closest?.(".page, [role=dialog], main.setup");
+      const layer = (e.target as HTMLElement).closest?.(".page, .attach-sheet, main.setup");
       if (layer) last.set(layer, e.target as HTMLElement);
     };
     const key = (e: KeyboardEvent) => {
@@ -746,7 +747,7 @@ export function App() {
       if (step) {
         // A one-line field gives up the arrows. A text area, a menu, a slider and a number keep them.
         if (el.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !field && !["checkbox", "radio"].includes(el.type))) return;
-        const items = [...layer.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => !x.matches(".page-back") && !x.closest("[inert]") && x.getClientRects().length && x.closest(".page, [role=dialog], main.setup") === layer);
+        const items = [...layer.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => !x.matches(".page-back") && !x.closest("[inert]") && x.getClientRects().length && x.closest(".page, .attach-sheet, main.setup") === layer);
         if (!items.length) return;
         e.preventDefault();
         const i = items.indexOf(el);
@@ -756,7 +757,7 @@ export function App() {
         return;
       }
       const arrow = e.key === "ArrowLeft";
-      if (!((plain && (arrow || e.key === "Escape")) || hit(e, "backKey")) || layer.matches("[role=dialog]")) return;
+      if (!((plain && (arrow || e.key === "Escape")) || hit(e, "backKey")) || layer.matches(".attach-sheet")) return;
       if (arrow && !e.metaKey && (el.isContentEditable || el.matches("input, textarea, select, [role=slider], [role=radio]"))) return;
       if ((arrow || e.key === "Escape") && field?.value) return;
       const back = pageBack();
@@ -772,7 +773,7 @@ export function App() {
     // before the window, so these two get the arrows first. Enter and Space still open the menu.
     const menuButton = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (!["ArrowUp", "ArrowDown"].includes(e.key) || !(el.matches?.("[aria-haspopup=listbox]") || el.closest?.("[role=dialog]"))) return;
+      if (!["ArrowUp", "ArrowDown"].includes(e.key) || !(el.matches?.("[aria-haspopup=listbox]") || el.closest?.(".attach-sheet"))) return;
       key(e);
       if (e.defaultPrevented) e.stopPropagation();
     };

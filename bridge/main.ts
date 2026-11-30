@@ -587,7 +587,8 @@ const settingsSchema = (): Setting[] => {
 const KEYS_FILE = join(CONFIG, "keybindings.json");
 const keybindings = (): Record<string, unknown> => {
   try {
-    return existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, "utf8")) : {};
+    const keys = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, "utf8")) : {};
+    return keys && typeof keys === "object" && !Array.isArray(keys) ? keys : {};
   } catch (e) {
     console.error(`Cannot read ${KEYS_FILE}, so the default keys apply: ${(e as Error).message}`);
     return {};

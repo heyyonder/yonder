@@ -130,7 +130,7 @@ try {
   await key("ArrowDown");
   const first = await page(focused);
   assert(first && first !== "Search the settings" && (await page("document.activeElement.matches('.page .row.nav')")), `↓ goes on to the rows (${first})`);
-  assert(await page("getComputedStyle(document.activeElement).backgroundColor !== getComputedStyle(document.activeElement.nextElementSibling).backgroundColor"), "the focused row shows a fill");
+  assert(await page(ring), "the focused row shows a ring");
   await shot("1-settings-focus.png");
   await key("ArrowUp");
   assert((await page("document.activeElement.matches('.page .row.nav.me')")), "↑ goes back to the row before");
@@ -188,15 +188,40 @@ try {
   await agent.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${PORT}/mcp?worker=w1`)));
   const asked = agent.callTool({ name: "ask_user", arguments: { kind: "choice", title: "Which plan?", text: "Agent 1 sets the price table.", choices: ["Free", "Pro", "Team"] } }, undefined, { timeout: 120_000 });
   await until("document.querySelectorAll('.approval .approval-yes').length === 3", "the approval card shows three choices");
-  await Bun.sleep(600);
-  await page("document.querySelector('.approval .approval-yes').focus()");
+  await until("!!document.activeElement?.closest('.approval')", "the card takes the focus");
+  const start = await page(focused);
   await key("ArrowDown");
-  assert((await page(focused)) === "Pro", "↓ in the card goes to the next choice");
+  if (start !== "Free") await key("ArrowDown");
+  assert((await page(focused)) === "Pro", `↓ in the card goes to the next choice (it started on ${start})`);
   assert(await page(ring), "the focused choice shows a ring");
   await shot("3-approval.png");
   await key("Enter");
   const got = JSON.parse(((await asked).content as { text: string }[]).map((c) => c.text).join(""));
   assert(got.choice === "Pro", `Enter answers with the focused choice (${JSON.stringify(got)})`);
+
+  // The Canvas tab: ↓ leaves the search, moves through the apps, and Enter opens one. The grid too.
+  for (const title of ["Weather", "Forecast"]) await agent.callTool({ name: "show_app", arguments: { title, html: `<h1>${title}</h1>` } });
+  await page(`[...document.querySelectorAll('.tablist [role=tab]')].find((t) => /canvas/i.test(t.textContent)).click()`);
+  await until("document.querySelectorAll('.app-row[data-id^=\"page/\"]').length === 2", "the Canvas tab shows the two apps");
+  await page("document.querySelector('.add-site input').focus()");
+  await key("ArrowDown");
+  assert(await page("document.activeElement.matches('.list.apps > .row')"), "↓ in the search of the Canvas goes to the first app");
+  const firstApp = await page("document.activeElement.dataset.id");
+  await key("ArrowDown");
+  assert((await page("document.activeElement.dataset.id")) !== firstApp && (await page("document.activeElement.matches('.list.apps > .row')")), "↓ goes to the next app");
+  for (let i = 0; i < 10 && !(await page("document.activeElement.dataset.id?.startsWith('page/')")); i++) await key("ArrowDown");
+  await shot("4-canvas-focus.png");
+  await key("Enter");
+  await until("!!document.querySelector('iframe')", "Enter opens the focused app");
+  await page("localStorage.setItem('appsView', 'grid')");
+  await cdp("Page.reload");
+  await until("(() => { [...document.querySelectorAll('.tablist [role=tab]')].find((t) => /canvas/i.test(t.textContent))?.click(); return document.querySelectorAll('.app-tile').length >= 2; })()", "the Canvas tab shows the grid");
+  await page("document.querySelector('.add-site input').focus()");
+  await key("ArrowDown");
+  await key("ArrowDown");
+  assert(await page("document.activeElement.matches('.app-grid > .app-tile')"), "↓ moves through the tiles of the grid");
+  assert(await page(ring), "the focused tile shows a ring");
+  await shot("5-grid-focus.png");
 
   // /settings writes a key to keybindings.json and takes it out of config.json.
   const r = await fetch(`http://127.0.0.1:${PORT}/settings`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "findKey", value: "cmd+j" }) });
@@ -212,6 +237,25 @@ try {
   assert(bad.settingsKey === "cmd+s", "a broken keybindings.json gives the defaults");
   await fetch(`http://127.0.0.1:${PORT}/settings`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "findKey", value: "cmd+f" }) }).catch(() => {});
   assert(readFileSync(join(CONFIG, "keybindings.json"), "utf8") === "{ broken", "a change does not write over a broken keybindings.json");
+  writeFileSync(join(CONFIG, "keybindings.json"), "null");
+  const empty = await fetch(`http://127.0.0.1:${PORT}/settings`);
+  assert(empty.ok && (await empty.json()).values.settingsKey === "cmd+s", "a keybindings.json of null gives the defaults");
+  // The Keys page shows only in the Mac app, so a stub of Tauri makes the page think it runs there.
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.__TAURI_INTERNALS__ = { invoke: () => Promise.reject(new Error('stub')), transformCallback: () => 0, unregisterCallback: () => {}, convertFileSrc: (p) => p, metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } } }; window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };" });
+  writeFileSync(join(CONFIG, "keybindings.json"), "{}");
+  await cdp("Page.reload");
+  await until("!!document.querySelector('.tablist [role=tab]')", "the page loads as the Mac app");
+  await key("ArrowDown");
+  await page("document.body.focus()");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "s", code: "KeyS", windowsVirtualKeyCode: 83, modifiers: 4 });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "s", code: "KeyS", windowsVirtualKeyCode: 83, modifiers: 4 });
+  await until(`${title} === 'Settings'`, "⌘S opens the Settings");
+  await page(`[...document.querySelectorAll('.page .row.nav')].find((b) => b.textContent.trim() === 'Keys').click()`);
+  await until(`${title} === 'Keys'`, "Keys opens");
+  const keyRows = await page("[...document.querySelectorAll('.page .page .row')].map((r) => r.textContent).join(' | ')");
+  assert(keyRows.includes("Back⌘← or ⌘[") && keyRows.includes("Back from a pageEsc or ←") && keyRows.includes("Move↑ ↓"), `the Keys page lists the shortcuts and the fixed keys (${keyRows.slice(0, 160)}…)`);
+  await page("[...document.querySelectorAll('.page .page .row')].find((r) => r.textContent.startsWith('Move')).scrollIntoView({ block: 'center' })");
+  await shot("6-keys.png");
   await agent.close();
   console.log(`\nAll checks passed. The shots: ${SHOTS}`);
 } finally {

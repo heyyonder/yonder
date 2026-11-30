@@ -762,8 +762,10 @@
     of a sheet before the window, and a menu button opens its menu on ↓,
     so these two get the arrows in the capture phase. A closed popup of
     Base UI stays in the page with `data-closed`, so the checks skip it.
-    The focused control shows the ring of the accent, and a row of a box
-    shows the hover fill. The WebKit of macOS can skip `:focus-visible`
+    The focused control shows the ring of the accent, inside the row for a
+    row of a box, which clips a ring outside. Only `.attach-sheet` counts as a
+    sheet: the keep bar of a look and the lock screen are dialogs too, and
+    must not take the keys of the page. The WebKit of macOS can skip `:focus-visible`
     on a focus by a key, so `html[data-keys]` shows them too. The switch
     stops only Enter and Space, else the arrows stopped on it.
     `bun bridge/keynav-e2e.ts` checks these keys in Chrome for Testing.
