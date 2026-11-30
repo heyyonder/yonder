@@ -2368,6 +2368,8 @@ export function App() {
     // The phone screen in a browser (a test in headless Chrome) has no Tauri (Sentry YONDER-2).
     if (!android || !inTauri) return;
     const back = onBackButtonPress(() => {
+      // The scanner stops itself on the back button (src/Pair.tsx). Else this handler also sent the app to the back.
+      if (document.querySelector(".scan-view")) return;
       const popup = document.querySelector('[role="menu"], [role="dialog"]');
       if (popup) popup.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       // In a section of the settings, the back button goes to the list of the sections first: the back button of the

@@ -42,7 +42,10 @@
   the sample tasks. The camera alert of the system gives the
   reason for the camera, so no screen comes before it. The scanner of
   the iPhone has a frame, one line and "Enter the link". The field for
-  the link shows after each scan that gave no code.
+  the link shows after each scan that gave no code. On Android, the
+  back button stops the scan (`src/Pair.tsx`), and the back handler of
+  `src/App.tsx` does nothing while the scanner is open. Else it also
+  sent the app to the back.
   - The setup asks no question that the computer can answer. After the
     Welcome of the Mac, and after the first pairing of a phone, it shows
     each step that is not done yet: Full Disk Access on the Mac (`GET`
