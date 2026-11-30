@@ -53,7 +53,10 @@
   - `moveTo.mac` of `src/App.tsx` starts the setup after `movePhone`,
     because the request of the setup needs the link of the phone. Before
     the link, the request fails, and the setup opened only at the next
-    start of the app.
+    start of the app. The first connection of a new phone takes some
+    seconds, so a spinner shows until the answer, for 15 seconds at
+    most (`setupWait`). Else the empty list shows between "Paired" and
+    the setup.
   - The Agent step reads the CLIs of `GET /clis`. One CLI that is
     installed and signed in shows as "Found Codex" with its plan, and
     Continue. More than one shows as a list. With none, the step offers

@@ -32,7 +32,7 @@ import { byName, callName, nameOf, setWord, shown, stripNoun, swap, voiceRef, wo
 import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./chrome";
 import { AttachSheet, type Recent } from "./Attach";
 import { Pair } from "./Pair";
-import { ready as cliReady, Setup, type Picked } from "./Setup";
+import { ready as cliReady, Setup, Wait, type Picked } from "./Setup";
 import { DEMO, demoFetch, isDemo, NO_AGENT } from "./demo";
 import { approveSecret } from "./Vault";
 import { Approval, AppIcon, ArtifactCard, IconPicker, Picker, ArtifactViewer, AskRow, changeCanvas, forgetGone, goneApp, isGone, screenOf, showArtifact, useCanvas, type Artifact } from "./Canvas";
@@ -311,10 +311,18 @@ export function App() {
         ? { ask: true }
         : undefined,
   );
-  const startSetup = () =>
+  // A new phone needs some seconds for its first connection. A spinner shows until the answer, for 15 s at most, so the
+  // empty list does not show between "Paired" and the setup.
+  const [setupWait, setSetupWait] = useState(false);
+  const startSetup = () => {
+    const done = () => setSetupWait(false);
+    setSetupWait(true);
+    setTimeout(done, 15_000);
     void bridgeFetch("/phone-config")
       .then((r) => r.json())
-      .then((f: { onboarded?: string }) => setSetup({ ask: !f.onboarded }), () => {});
+      .then((f: { onboarded?: string }) => setSetup({ ask: !f.onboarded }), () => {})
+      .finally(done);
+  };
   // Replay setup of Settings › General: the steps of a new phone again, with the permissions, and the push held until
   // their end. The steps that are done (folder access, the sign-in) still skip themselves.
   useEffect(() => {
@@ -3016,6 +3024,7 @@ export function App() {
   };
   if (welcome) return <Welcome onDone={endWelcome} />;
   if (setup) return <Setup ask={setup.ask} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
+  if (setupWait) return <Wait />;
   if (linking) return <Pair onCancel={() => setLinking(false)} />;
 
   return (
