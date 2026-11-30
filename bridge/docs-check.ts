@@ -55,14 +55,14 @@ for (const file of files)
   if (/^docs\/wiki\/[^/]+\.md$/.test(file) && file !== "docs/wiki/index.md" && !index.includes(`(${file.slice("docs/wiki/".length)})`))
     bad.push(`docs/wiki/index.md: no line for ${file}`);
 
-// Each page of the manual is in the index of the manual, and the bridge carries it for about_yonder.
+// The bridge carries each user page for about_yonder, and each page of the manual is in the index of the manual.
 const manual = readFileSync(join(ROOT, "docs/manual/README.md"), "utf8");
 const carried = readFileSync(join(ROOT, "bridge/manual.ts"), "utf8");
 for (const file of files) {
-  const name = file.match(/^docs\/manual\/([^/]+\.md)$/)?.[1];
-  if (!name || name === "README.md") continue;
-  if (!manual.includes(`(${name})`)) bad.push(`docs/manual/README.md: no row for ${file}`);
+  if (!/^docs\/(manual|setup|voice)\/[^/]+\.md$/.test(file)) continue;
   if (!carried.includes(`"../${file}"`)) bad.push(`bridge/manual.ts: no line for ${file}`);
+  const name = file.match(/^docs\/manual\/(?!README\.md$)([^/]+\.md)$/)?.[1];
+  if (name && !manual.includes(`(${name})`)) bad.push(`docs/manual/README.md: no row for ${file}`);
 }
 
 // Each tool that docs/mcp.md names in its table is a tool of the bridge.

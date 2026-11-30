@@ -124,6 +124,8 @@ try {
   // about_yonder gives a page of the user manual (bridge/manual.ts), and names the topics for a topic that it does not have.
   const about = async (topic: string) => ((await client.callTool({ name: "about_yonder", arguments: { topic } })).content as { text: string }[])[0].text;
   assert((await about("workspaces")).includes('"workspaces"'), "about_yonder gives the manual page of the workspaces, with the format of config.json");
+  const setup = await about("setup");
+  assert(["macOS", "Windows", "Linux", "iPhone", "Android"].every((p) => setup.includes(`# Set up Yonder on ${p === "iPhone" ? "the iPhone" : p}`)), "about_yonder gives the setup page of each platform for the topic setup");
   const none = await about("constructor");
   assert(none.includes('has no topic "constructor"') && none.includes("`agents`"), "about_yonder names its topics for a topic that it does not have");
   const whole = await call("list_workers", { full: true });

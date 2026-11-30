@@ -9,9 +9,6 @@ code: `bridge/main.ts` (the type `Project`, which keeps the old name) and `bridg
 - **A workspace has an id, not a path, as its identity.** A workspace can have no folder, such as one for a Hermes
   agent that works across the computer. Each agent keeps the id of its workspace, so the id never changes, and the
   name and the folder can change.
-- **One folder is the home of one workspace only.** The folder is the key of a workspace on the screen and in the
-  tools (`keyOf`). An agent of an older version has no id, and it goes to the deepest workspace folder that holds its
-  folder. A second workspace with the same folder is left out with an error.
 - **The config file is the source of the workspaces.** So an agent can see, add, change and remove a workspace by an
   edit of the file, with no click of the user.
 - **`workspaces` does not sync to other computers.** The folders are of this computer.

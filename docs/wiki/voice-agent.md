@@ -43,7 +43,7 @@ user docs are in `docs/voice/`.
 - **A call on the iPhone never uses the echo cancellation of WebKit** (`getMic`). It puts the voice on the call
   volume, and its gain control works against the side buttons. The cause is not CallKit: the iPhone app has none.
 - **The echo cancellation of iOS takes its place on the iPhones that have it** (`iosEcho`). On the others, the
-  microphone sends silence while the voice plays on the speaker (`gated`). No voice and no tap interrupts there.
+  microphone sends silence while the voice plays on the speaker (`gated`). The voice of the user does not interrupt there.
 - **Without the echo cancellation of WebKit, the microphone of an iPhone has no gain control.** So it gets a fixed
   gain of 8, and the bars get 8 times the level (`lift`). Else Grok hears nothing, and the bars hardly move.
 - **Yonder has no volume of its own: no slider, no gain on the output and no limiter.** A gain above 100% clips,

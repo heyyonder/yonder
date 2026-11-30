@@ -53,8 +53,8 @@ platform is in [docs/setup](docs/setup/README.md).
   - An approval or a picker is a card from the bottom (`Approval` and
     `Picker` in `src/Canvas.tsx`). Never make a modal dialog in the middle
     of the screen.
-- A comment, a commit message and the wiki tell what and why. They never
-  tell who asked or when, because git keeps that.
+- A comment and a commit message tell what and why, and the wiki tells
+  why. They never tell who asked or when, because git keeps that.
 - Keep the `shortcut:` comments. Each one marks a known limit.
 - Write the docs in plain, short sentences: one instruction in one
   sentence, in the active voice.
