@@ -23,7 +23,7 @@ export type Terminal = {
   foreground?: { pid: number; name: string; argv: string[]; cwd: string } | null;
 };
 
-// The socket of herdr-core, as herdr-core finds it (docs/security.md there): HC_SOCKET, else the runtime folder, else
+// The socket of herdr-core, as herdr-core finds it (its security page): HC_SOCKET, else the runtime folder, else
 // the state folder of the session. The tests give their own HC_SOCKET.
 // shortcut: the `socket` setting of the config of herdr-core and the named pipe of Windows are not read. Read them when
 // a user has one.
