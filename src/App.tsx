@@ -16,7 +16,7 @@ import { ActionSheet, ask as nativeAsk, AskHost } from "./ask";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { android, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, ding, whoosh, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
-import { accept, channel, count as buildCount, forHost, ghostty, installed, platform, running, useFront } from "./front";
+import { accept, channel, count as buildCount, forHost, terminal, installed, platform, running, useFront } from "./front";
 import { Empty } from "./Empty";
 import { find, places } from "./find";
 import { pastePlan } from "./paste";
@@ -5337,7 +5337,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     (wakes ? link.act("message_worker", [w], args, { status: "running" }, false) : link.call("message_worker", args)).then(() => {
       setNext({});
       if (recorded) setSendError("The Mac is offline. The message goes when the Mac is back.");
-      // A built-in command shows on the screen of Claude Code, so it opens in Ghostty.
+      // A built-in command shows on the screen of Claude Code, so it opens in the terminal.
       const name = message.slice(1).split(/\s/)[0];
       if (slash && !phone && !w.kind && commands?.find((c) => c.name === name)?.terminal) yonder.tool("open_in_terminal", { worker: w.id }).catch(() => {});
     }, (e) => {
@@ -5514,7 +5514,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     ...(siteUrl ? [{ id: "tunnel", title: "Tunnel" }] : []),
     ...(canListen ? [{ id: "listen", title: listening ? "Stop" : "Listen" }] : []),
     ...(canSave ? [{ id: "save", title: w.saved ? "Unsave" : "Save for later" }] : []),
-    ...(canTerm ? [{ id: "terminal", title: `Open ${w.kind === "herdr" ? "its terminal of herdr-core" : `this session in ${cliName(w.cli)}`}, in ${ghostty ? "Ghostty" : "the terminal"}` }] : []),
+    ...(canTerm ? [{ id: "terminal", title: `Open ${w.kind === "herdr" ? "its terminal of herdr-core" : `this session in ${cliName(w.cli)}`}, in ${terminal || "the terminal"}` }] : []),
     ...(canRename ? [{ id: "rename", title: "Rename" }] : []),
     ...(canLink ? [{ id: "link", title: "Copy Link" }] : []),
     ...(canDone ? [{ id: "complete", title: "Complete" }] : []),
@@ -5790,8 +5790,8 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
                   )}
                   {canTerm && (
                     <Menu.Item className="menu-item" onClick={() => yonder.tool("open_in_terminal", { worker: w.id }).catch((e) => setSendError((e as Error).message))}>
-                      {ghostty ? <img src="/ghostty.png" alt="" /> : <Icon name="terminal" />}
-                      {ghostty ? "Open in Ghostty" : "Open in the terminal"}
+                      {terminal === "Ghostty" ? <img src="/ghostty.png" alt="" /> : <Icon name="terminal" />}
+                      Open in {terminal || "the terminal"}
                     </Menu.Item>
                   )}
                   {canRename && (
