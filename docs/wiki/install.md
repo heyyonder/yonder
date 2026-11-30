@@ -25,6 +25,8 @@ restart of the app helps. Keep each of these rules:
   while a CSS transform animation runs makes WebKit show only the background of the page, for good.
 - **Do not make the 1.5 seconds shorter without a new test.** The number comes from one test, not from a limit.
 - **An update waits while the talk view is open** (`hold.talk`). Its orb moves by script, which `still` cannot stop.
+- **A hidden field never holds an update.** The hidden text area that takes ⌘V with no field in focus keeps the
+  letters that the user types after it. It held each new screen of the Mac until the app started again.
 - **A second cause remains: a new load after a conversation was on the screen can show black, also with `still`.**
   A probable cause is a failed request to the GPU process of WebKit. So the iPhone loads a new page only in the
   background, under the native cover, or when the user accepts it (`accept`, `hold.dirty`).
