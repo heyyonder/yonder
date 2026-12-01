@@ -1456,8 +1456,8 @@ export function App() {
   // `macPipecat`: the test call button of a super user on the Mac, which always starts a Pipecat call (macCall).
   async function toggleCall(macPipecat = false) {
     if (callRef.current) return callRef.current.hangUp();
-    // Calls are only on the phone. On a computer, the call key, the menu bar icon, `yonder call` and yonder.call.start
-    // start nothing. Only the test call button of a super user starts a call there.
+    // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
+    // Only the test call button of a super user starts a call there.
     if (phase !== "idle" || (!phone && !macPipecat)) return;
     if (playground) return setError("The demo has no calls.");
     if (unpaired) return setLinking(true);
@@ -1712,12 +1712,11 @@ export function App() {
   const toggleRef = useRef(toggleCall);
   toggleRef.current = toggleCall;
   useEffect(() => {
-    // The window on Omarchy is a page with no Tauri. The call key (`yonder call` in omarchy/yonder) reaches it
-    // through the event stream of the bridge.
+    // The window on Linux and Windows is a page with no Tauri. Its event stream tells the bridge that it is open, so
+    // `yonder open` brings it to the front and opens no second one.
     if (!inTauri) {
       if (phone || playground) return;
       const events = new EventSource(`${BRIDGE}/events`);
-      events.addEventListener("toggle-call", () => toggleRef.current());
       return () => events.close();
     }
     const stop = listen("toggle-call", () => toggleRef.current());
