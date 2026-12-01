@@ -190,7 +190,7 @@ export async function playTool(name: string, args: Record<string, unknown> = {})
 const EMPTY: Record<string, unknown> = {
   "/commands": [], "/mods": {}, "/logins": [], "/calls": [], "/show": [], "/tools": [], "/front": {}, "/version": "", "/token": {},
   "/people": { people: [], me: null }, "/grok-usage": {}, "/relay": { phones: [] }, "/vault": { connected: false }, "/agents/registry": [],
-  "/phone-config": {}, "/sync": {}, "/clipboard-files": { paths: [] }, "/claude-mcp": { on: true }, "/talk": { text: "" }, "/preview": {},
+  "/phone-config": {}, "/sync": {}, "/omarchy-theme": {}, "/clipboard-files": { paths: [] }, "/claude-mcp": { on: true }, "/talk": { text: "" }, "/preview": {},
 };
 // The favicon of a project of the demo: its first letter on a color of its own, as an SVG data URL.
 const COLORS = ["#e5484d", "#3e63dd", "#30a46c", "#f76b15", "#8e4ec6", "#12a594"];
