@@ -27,12 +27,13 @@ import { android, bridgeFetch, type Cli, type Clis, linkVia, openLink, pollTime,
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
 import { menus } from "./chrome";
-import { GROK_VOICES, hasVoiceKey, syncAudio, VOICE_PROVIDERS, voiceProvider, type VoiceProvider } from "./voice";
+import { brainModel, GROK_VOICES, hasVoiceKey, isVoicePlugin, providerName, syncAudio, voiceProvider, voiceProviders, type VoiceProvider } from "./voice";
 import { find } from "./find";
 import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
 import { enterPlayground, leavePlayground, playground } from "./playground";
 import { ScreenSettings } from "./Looks";
+import { Marketplace } from "./Marketplace";
 import { shown } from "./look";
 import { type Section, type Setting, yonder } from "./api";
 import { SCHEMA, SECTIONS } from "../bridge/settings/index";
@@ -395,6 +396,7 @@ const INDEX: Entry[] = [
   { section: "agents", name: "Permissions", agent: "claude", words: "permission mode bypass accept edits ask auto" },
   { section: "agents", name: "Yonder plugins", agent: "claude", words: "mcp plugins tools server claude code sessions" },
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
+  { section: "marketplace", name: "Themes", words: "marketplace store gallery install download get more new theme style look screen official community" },
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
   { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
   { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
@@ -591,7 +593,9 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // settings on the Usage section. There the back closes the settings, so one tap goes back to where the user was.
   // "profile:<id>" opens the page of that profile in Agents, as Sign in of the toast of a profile that is not signed in.
   const startProfile = start.startsWith("profile:") ? start.slice(8) : "";
-  const startSection = startProfile ? "agents" : start;
+  // "marketplace:<owner>/<name>" opens the page of that entry in the Marketplace, as a yonder://marketplace link does.
+  const startEntry = start.startsWith("marketplace:") ? start.slice(12) : "";
+  const startSection = startProfile ? "agents" : startEntry ? "marketplace" : start;
   const [section, setSection] = useState(startSection);
   const sectionBack = start && section === startSection ? onClose : () => setSection("");
   // The Account section loads the account again when it opens, so a new email or picture from another device shows,
@@ -667,6 +671,12 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   const chooseProvider = (p: VoiceProvider) => {
     setProvider(p);
     localStorage.setItem("voiceProvider", p);
+    syncPhoneConfig();
+  };
+  const [brain, setBrain] = useState(brainModel);
+  const chooseBrain = (m: string) => {
+    setBrain(m);
+    localStorage.setItem("brainModel", m);
     syncPhoneConfig();
   };
   const [sttModel, setSttModel] = useState(() => localStorage.getItem("stt") ?? "");
@@ -1015,7 +1025,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     agents: clis.clis.find((c) => c.id === clis.cli)?.name,
     appearance: theme === "dark" ? "Dark" : theme === "system" ? "System" : "Light",
     usage: week && `${week.percent}%`,
-    voice: hasVoiceKey(provider) ? VOICE_PROVIDERS[provider] : undefined,
+    voice: hasVoiceKey(provider) ? providerName(provider) : undefined,
   };
   // The referral link of the account. The phone opens the share sheet, and the Mac copies the link.
   const [copied, setCopied] = useState(false);
@@ -1805,7 +1815,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             <Icon name="forward" size={16} />
           </button>
         </div>
-          <ScreenSettings onPreview={onClose} />
+          <ScreenSettings onPreview={onClose} onMarket={() => setSection("marketplace")} />
           {(["chat"] as Part[]).map((part) => (
             <Fragment key={part}>
               <h2 className="page-section">Context tab</h2>
@@ -1829,6 +1839,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ))}
           <SchemaRows schema={schema} section="appearance" onSet={setOne} parts={{ agentName: <AgentWord value={schema.find((s) => s.key === "agentName")?.value} onSave={(v) => setOne("agentName", v)} /> }} />
         </div>}
+
+        {section === "marketplace" && <Marketplace entry={startEntry} onPreview={onClose} />}
 
         {/* The Yonder account gives the tunnel and the backup of the settings. A voice call needs no account. */}
         {section === "account" && <div className="settings-panel">
@@ -1946,15 +1958,15 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         )}
         {/* The realtime voice model of the calls: only the providers whose key is in the .env of the computer (`keys` of
             /token?check). The next call uses it. The choices do not fit beside a name, so the control has the full
-            width of its group. Pipecat is on offer when the computer has uv. */}
+            width of its group. The voice plugins of the computer, such as Pipecat, come after the built-in ones. */}
         <h2 className="page-section">Model</h2>
         <div className="group">
-          {(Object.keys(VOICE_PROVIDERS) as VoiceProvider[]).some(hasVoiceKey) ? (
+          {voiceProviders().some(hasVoiceKey) ? (
             <div className="row">
               <div className="seg wide">
-                {(Object.keys(VOICE_PROVIDERS) as VoiceProvider[]).filter(hasVoiceKey).map((p) => (
+                {voiceProviders().filter(hasVoiceKey).map((p) => (
                   <button key={p} className={provider === p ? "on" : undefined} onClick={() => chooseProvider(p)}>
-                    {VOICE_PROVIDERS[p]}
+                    {providerName(p)}
                   </button>
                 ))}
               </div>
@@ -1962,8 +1974,15 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ) : (
             <div className="row dim">No voice key on this computer</div>
           )}
+          {/* The model of the brain (bridge/brain.ts), for the calls that it thinks for: Claude and the voice plugins. */}
+          {(provider === "claude" || isVoicePlugin(provider)) && (
+            <div className="row">
+              <span>Brain</span>
+              <Dropdown value={brain} onChange={chooseBrain} options={[{ value: "haiku", label: "Haiku" }, { value: "sonnet", label: "Sonnet" }, { value: "opus", label: "Opus" }]} />
+            </div>
+          )}
         </div>
-        <p className="page-note">Add the key of a provider to ~/.config/yonder/.env to talk with it.</p>
+        <p className="page-note">Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Tools.</p>
         {/* The speech to text of the dictation and of the Claude call: the speech model of Apple, Parakeet on a Mac that
             has its helper, whisper.cpp, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the
             three Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice.

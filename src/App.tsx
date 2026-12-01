@@ -43,13 +43,13 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
 import { PreviewBar } from "./Looks";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
-import { bridgeToken, chime, hasVoiceKey, locate, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
+import { bridgeToken, chime, hasVoiceKey, isVoicePlugin, locate, log, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
 import { abilityNames, runAbility } from "./abilities";
 import { NewTaskHost } from "./NewTask";
 
@@ -171,10 +171,17 @@ let listed = false;
 // computer. A link only opens a view, so it needs no check. It can come before the first list of the agents, so it waits
 // here.
 let linkedAgent = "";
+// A yonder://marketplace?entry=<owner>/<name> link, such as Install on yonder.so, opens Settings › Marketplace on the
+// page of that entry. Any web page can open such a link, so it only opens a view and never installs
+// (docs/wiki/marketplace.md). The page takes it here, because the bridge blocks a link of a kind that it does not know.
+let linkedEntry: string | undefined;
 let openLinked = () => {};
 addEventListener("yonder:opened", (e) => {
-  for (const url of (e as CustomEvent<string[]>).detail ?? [])
-    if (typeof url === "string" && url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+  for (const url of (e as CustomEvent<string[]>).detail ?? []) {
+    if (typeof url !== "string") continue;
+    if (url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+    linkedEntry = marketLink(url) ?? linkedEntry;
+  }
   openLinked();
 });
 // Copy Link, in the three dots of an agent and in the right-click menu of its row. A new agent has its session ID a second
@@ -423,6 +430,8 @@ export function App() {
   // needs no account, only the key of a voice provider on the computer (`keys` of /token?check of the bridge).
   const [account, setAccount] = useState(() => saved()?.account);
   const [voiceKeys, setVoiceKeysState] = useState<string[]>();
+  // The voice plugins of the computer, id and name (bridge/voice-plugins.ts).
+  const [voicePlugins, setVoicePlugins] = useState<Record<string, string>>({});
   const [signingIn, setSigningIn] = useState<false | "signup" | "login">(false);
   const [picking, setPicking] = useState(false);
   useEffect(() => {
@@ -1446,24 +1455,25 @@ export function App() {
   const checkKey = () =>
     yonder.ownKey().then((d) => {
       const k = d.keys ?? ((d.key ?? !!d.value) ? ["grok"] : []);
-      setVoiceKeys(k);
+      setVoiceKeys(k, d.plugins);
       setVoiceKeysState(k);
+      setVoicePlugins(d.plugins ?? {});
     }, () => {});
   useEffect(() => {
     if (online) checkKey();
   }, [online]);
 
-  // `macPipecat`: the test call button of a super user on the Mac, which always starts a Pipecat call (macCall).
-  async function toggleCall(macPipecat = false) {
+  // `macPlugin`: the test call button of a super user on the Mac, which always starts a call of a voice plugin (macCall).
+  async function toggleCall(macPlugin = "") {
     if (callRef.current) return callRef.current.hangUp();
     // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
     // Only the test call button of a super user starts a call there.
-    if (phase !== "idle" || (!phone && !macPipecat)) return;
+    if (phase !== "idle" || (!phone && !macPlugin)) return;
     if (playground) return setError("The demo has no calls.");
     if (unpaired) return setLinking(true);
     // A call needs the key of its provider in the .env of the computer, with no account. The key can be new since the
     // last check, and a tap can come before the first check answers, so then the app asks the bridge again first.
-    const pick = () => (macPipecat ? "pipecat" : voiceProvider());
+    const pick = () => macPlugin || voiceProvider();
     if ((!voiceKeys || !hasVoiceKey(pick())) && (await checkKey(), !hasVoiceKey(pick()))) return setError(NO_KEY);
     const provider = pick();
     setPhase("connecting");
@@ -1478,7 +1488,7 @@ export function App() {
     try {
       // startCall gets the URL of an ElevenLabs call itself, because the bridge needs the tools and the audio rate for it.
       // A Claude call needs no token: it has no socket (src/brain.ts).
-      const secret = provider === "elevenlabs" || provider === "claude" || provider === "pipecat" ? { value: "" } : await bridgeToken(provider);
+      const secret = provider === "elevenlabs" || provider === "claude" || isVoicePlugin(provider) ? { value: "" } : await bridgeToken(provider);
       const [tools, projectList, workerList] = await Promise.all([
         listTools(),
         yonder.projects.list(),
@@ -1571,7 +1581,7 @@ export function App() {
         callRef.current = null;
         setMuted(false);
         setPhase("idle");
-        chime(false);
+        chime(false, undefined, `the call ended${reason ? `: ${reason}` : ""}`);
         // A call that lost the network after 20 s starts again once a minute at most, so a walk does not end in
         // silence: about 3% of calls end with code 1006. A second drop within the minute shows the error.
         // shortcut: matches the words of the error in startCall; give onEnd a code if those words change.
@@ -1822,6 +1832,8 @@ export function App() {
   };
   // The open settings: true for the list of the sections, or the ID of the section that opens first.
   const [settings, setSettings] = useState<boolean | string>(false);
+  // A Marketplace link opens the Settings again from the start, also when they are open on another page.
+  const [settingsKey, setSettingsKey] = useState(0);
   // The new agent of the key of the voice note waits here for `settings`: the settings record keys, also right ⌥.
   useEffect(() => {
     if (!inTauri || opened || !online || settings) return;
@@ -2037,6 +2049,11 @@ export function App() {
   // The agent of a link (linkedAgent): of this computer, or else of another computer, as a tap on its row there.
   useEffect(() => {
     openLinked = () => {
+      if (linkedEntry !== undefined) {
+        setSettingsKey((k) => k + 1);
+        setSettings(linkedEntry ? `marketplace:${linkedEntry}` : "marketplace");
+        linkedEntry = undefined;
+      }
       const id = linkedAgent;
       if (!id || !listed) return;
       linkedAgent = "";
@@ -2944,10 +2961,10 @@ export function App() {
   // A computer has no call button: calls are only on the phone. Its call row shows only an update that waits. A call
   // needs no account, so each paired phone has the call button.
   const noCall = phase === "idle" && !upgrade && !phone;
-  // The exception: a super user with uv on the computer gets a phone button at the top right of the Mac, which starts a
-  // Pipecat call, to test the Pipecat pipeline (voice/pipecat/). The list of keys must be loaded: hasVoiceKey says yes
-  // before it is.
-  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!voiceKeys?.includes("pipecat");
+  // The exception: a super user with a voice plugin on the computer gets a phone button at the top right of the Mac,
+  // which starts a call of that plugin, to test it (bridge/voice-plugins.ts). Pipecat comes first when the computer has it.
+  const macPlugin = voicePlugins.pipecat ? "pipecat" : (Object.keys(voicePlugins)[0] ?? "");
+  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!macPlugin;
   const idleLabel = unpaired ? "Pair your computer" : copy("call", "Start call");
   // On a paired phone, "Start call" is the small phone button over the tab bar, at the left of New chat, in each style.
   // The call row then shows only a call that is on. A phone with no pairing keeps its one large button, as the first step.
@@ -3144,7 +3161,7 @@ export function App() {
           {/* A new agent without a call: it opens on the Agents tab, and the user says the task. The Free plan has
               no calls, so the + button lets the user start agents without the voice. The button shows a
               microphone, because the user talks to start the agent. */}
-          {macCall && <button className="icon" onClick={() => toggleCall(true)} disabled={!online} title="Pipecat call" aria-label="Start a Pipecat call"><Icon name="phone" /></button>}
+          {macCall && <button className="icon" onClick={() => toggleCall(macPlugin)} disabled={!online} title={`${voicePlugins[macPlugin]} call`} aria-label={`Start a ${voicePlugins[macPlugin]} call`}><Icon name="phone" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent(true)} disabled={!online} title="New chat" aria-label="New chat"><Icon name="message" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent()} disabled={!online} title={`New ${word.one}`} aria-label={`New ${word.one}`}><Icon name="mic" /></button>}
           {/* The main screen has no paper clip. A file goes with a message, so a paper clip is only in a conversation and
@@ -3872,6 +3889,7 @@ export function App() {
       )}
       {settings && (
         <Settings
+          key={settingsKey}
           theme={theme}
           setTheme={setTheme}
           keys={keys}
@@ -6647,7 +6665,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
       if ((e.key !== "Enter" && e.key !== "Escape") || (e.target as Element).closest?.(".menu-layer")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Escape") (cancel(), chime(false), on.current.onDrop());
+      if (e.key === "Escape") (cancel(), chime(false, undefined, "Escape in the talk view"), on.current.onDrop());
       else if (phase === "on") stop();
     };
     window.addEventListener("keydown", key, true);
@@ -6687,7 +6705,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
   }, []);
   useEffect(() => void (calling && cancel()), [calling]);
   // A back or the Cancel button closes the view while the microphone is on: the end chime of a call plays.
-  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false))), []);
+  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false, undefined, "the talk view closed while it listened"))), []);
   return { phase, away, levels, start, stop };
 }
 
@@ -6797,15 +6815,32 @@ function UserTurn({ text, pictures, waits }: { text: string; pictures?: ReactNod
 
 // The pictures, videos and sounds that one turn names. A URL loads as it is, and the bridge serves a local file.
 // A page of the Canvas tab shows as a card at the width of the chat, over the row of the other media.
+// Five or more pictures and videos stack as a grid of 2 by 2, as in WhatsApp: the fourth tile shows "+N", and a tap on
+// it opens the whole grid. Sounds and PDFs stay in the row after the grid.
 function MediaRow({ media, owner }: { media: Media[]; owner?: string }) {
   const link = useContext(LinkOf);
+  const [open, setOpen] = useState(false);
   const rest = media.filter((m) => m.kind !== "page");
+  const pics = rest.filter((m) => m.kind === "image" || m.kind === "video");
+  const stack = pics.length > 4;
+  const others = stack ? rest.filter((m) => !pics.includes(m)) : rest;
+  const more = open ? 0 : pics.length - 4;
   return (
     <>
       {media.filter((m) => m.kind === "page").map((m) => <ArtifactCard key={m.src} path={m.src} owner={owner} far={link.far ? link.fetch : undefined} />)}
-      {rest.length > 0 && (
+      {stack && (
+        <div className="media stack">
+          {(more ? pics.slice(0, 4) : pics).map((m) => <MediaItem key={m.src} {...m} owner={owner} />)}
+          {more > 0 && (
+            <button className="more" aria-label={`Show ${more} more`} onClick={() => setOpen(true)}>
+              +{more}
+            </button>
+          )}
+        </div>
+      )}
+      {others.length > 0 && (
         <div className="media">
-          {rest.map((m) => <MediaItem key={m.src} {...m} owner={owner} />)}
+          {others.map((m) => <MediaItem key={m.src} {...m} owner={owner} />)}
         </div>
       )}
     </>
