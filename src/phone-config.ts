@@ -1,4 +1,4 @@
-import { bridgeFetch, isPaired, phone, setPush, warmSounds } from "./bridge";
+import { bridgeFetch, isPaired, loadSoundPacks, phone, setPush } from "./bridge";
 import { loadPairing, loadPairings, pickMac, switchPairing } from "./link";
 import { SOUND_KEYS } from "./sounds";
 
@@ -66,7 +66,8 @@ async function sync() {
   }
   const next = Object.keys(patch).length ? await post(patch) : file;
   localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, norm(next[k])]))));
-  if (changed) (warmSounds(), apply());
+  // A pack that an agent installed comes with its choice, so the list of packs loads again before the sounds warm.
+  if (changed) (void loadSoundPacks(), apply());
 }
 
 // The Mac window follows `ui`, the sounds and the orb of the file, so that `customize` or `marketplace` with `use` of an
@@ -89,7 +90,7 @@ async function follow() {
     value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
     changed = true;
   }
-  if (changed) (warmSounds(), apply());
+  if (changed) (void loadSoundPacks(), apply());
 }
 
 // Syncs now, or once more after the sync that runs. `onChange` applies the values that came from the file.
