@@ -137,6 +137,10 @@ export function accept() {
   kick?.();
 }
 const accepted = () => Date.now() - acceptedAt < 300_000;
+// The bridge told this device to load the newest screen now (`take` of /front, after `rebuild_app`). Unlike a tap on
+// Update, the user may type or dictate here: so it skips only the wait for the background or the cover.
+let toldAt = 0;
+const told = () => Date.now() - toldAt < 300_000;
 // What the phone or the Mac tells the bridge at its next ask of /front: the build that waits, and why it waits (one
 // short word), so `rebuild_app` and about_yonder can say what each device runs.
 const report = { wait: "", hold: "" };
@@ -388,8 +392,9 @@ async function storeUpdate(): Promise<{ url: string; version: string } | undefin
   return latest?.trackViewUrl && latest.version && native(latest.version) > native(own) ? { url: latest.trackViewUrl, version: latest.version } : undefined;
 }
 
-// Asks the bridge for the build of the front end every 5 seconds. A new build loads by itself, with no button and no
-// notice, so the screen changes live by voice, with no "Update available" (docs/wiki/install.md). A build with the same JS (`code`) has only new CSS, and the page puts the CSS in at once, also
+// Asks the bridge for the build of the front end every 5 seconds. A new build loads by itself, so the screen changes live
+// by voice. A phone that keeps a new build for a quiet moment shows it in Settings with Update (`waiting`), and tells the
+// bridge why it waits (`report`) (docs/wiki/install.md). A build with the same JS (`code`) has only new CSS, and the page puts the CSS in at once, also
 // during a call (`restyle`). Another build loads with a new load of the page when that shows the same screen
 // (`settled`) and no call or talk view is on: on the phone when the app goes to the background, and in front only under
 // the native cover of the iPhone after 3 seconds with no touch; on the Mac when its window is not in front. A tap on
@@ -449,11 +454,11 @@ export function useFront(online: boolean, live: boolean) {
       const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "") || document.documentElement.hasAttribute("data-frame-typing");
       const quiet = Date.now() - input > 3000;
       const covered = parts.cover && document.hasFocus() && !typing && quiet;
-      if (!now && !(mac ? quiet && !typed() : settled() && (away || covered))) return void (report.hold = "in use");
+      if (!now && !(told() ? quiet && !typing && !typed() : mac ? quiet && !typed() : settled() && (away || covered))) return void (report.hold = "in use");
       stopped = true;
       // After the new load, the app opens the tab and the agent or call that were open (App.tsx).
       localStorage.setItem("resume", localStorage.getItem("view") ?? "");
-      note(`update ${next}${now ? " accepted" : away ? " away" : mac ? " in use" : " covered"}`);
+      note(`update ${next}${now ? " accepted" : away ? " away" : told() ? " told" : mac ? " in use" : " covered"}`);
       if (mac) return toBridge();
       // In the background, the web process can stop in a few seconds, so the page loads again at once.
       if (away && !now) return location.reload();
@@ -487,8 +492,8 @@ export function useFront(online: boolean, live: boolean) {
       next = "";
       report.wait = report.hold = "";
       // The user asked for the newest version (`rebuild_app`, by voice, by an agent or from another device): the build of
-      // `take` loads as after a tap on Update, but still never during a call or a talk (loadNext).
-      if (front.take && front.take === front.build && front.take !== running.build && !accepted()) acceptedAt = Date.now();
+      // `take` loads at the next quiet moment also in front, but never during a call or a talk, or over typed text.
+      if (front.take && front.take === front.build && front.take !== running.build && !told()) toldAt = Date.now();
       if (mac && front.build !== running.build) {
         const css = running.code && front.code === running.code && front.css && (await bridgeFetch(front.css).then((r) => (r.ok ? r.text() : ""), () => ""));
         if (stopped) return;

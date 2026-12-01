@@ -22,8 +22,11 @@ The code: `src/front.ts`, `src/screen.ts`, `src/link.ts`, `version.ts`, `updates
 - **`rebuild_app` is the one update command** (by voice, by an agent, by Update, and from another computer). It
   gets the newest commit of the branch with `git merge --ff-only`, builds what changed, restarts the bridge when
   `bridge/` changed, and touches `update-take`. For 10 minutes, `/front` then gives `take`, and each device loads
-  the newest screen as after a tap on Update, also in front. A call and a talk still hold it. The order is a file,
-  because the update can restart the bridge.
+  the newest screen also in front. A call, a talk and typed text still hold it, because the user can dictate the next
+  message right after "update Yonder". The order is a file, because the update can restart the bridge. The fetch
+  has a limit of 30 seconds, because it runs in the process of the bridge.
+- **A phone with a connection and no report runs a screen from before the report** (`old screen`). It ignores
+  `take`, so it takes the new screen only at its next quiet moment, such as when the user leaves the app.
 - **The rebuild of the Mac app waits until no call is live** (`installAfterCall`). It quits Yonder. A voice update
   ends its own call, so the rebuild starts some seconds later.
 - **Nothing can install a native phone app from far away.** A screen that needs a newer app waits until the user
