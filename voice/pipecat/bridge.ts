@@ -134,8 +134,8 @@ function answer(s: Session, after: number) {
 }
 
 // POST /pipecat?call=<id> starts the bot of the call, and each POST with a body sends that sound (PCM16, 16 kHz) to it.
-// POST /pipecat?call=<id>&end stops it. GET /pipecat?call=<id>&after=<n> gives the events after n, and waits up to 8 s
-// for one. `config` is the folder of Yonder, and `env` the environment of the workers.
+// A POST with a body for a call that has no bot answers 410. POST /pipecat?call=<id>&end stops it.
+// GET /pipecat?call=<id>&after=<n> gives the events after n, and waits up to 8 s for one. `config` is the folder of Yonder, and `env` the environment of the workers.
 export async function pipecatRoute(req: Request, url: URL, config: string, env: Record<string, string | undefined>, uv?: string) {
   const call = url.searchParams.get("call") ?? "";
   if (req.method !== "POST") {
