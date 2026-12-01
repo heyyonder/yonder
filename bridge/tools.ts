@@ -219,7 +219,7 @@ const canUpdate = (id: string) => !!shown().find((t) => t.id === id)?.update && 
 const canRemove = (id: string) => folder(id) && !TOOLS.find((t) => t.id === id)?.project;
 
 // The rows of Settings › Plugins: the tools of the list, and each other folder of the plugins, which a person put there
-// by hand. A plugin with a folder has a page: `plugin` tells its version, its voice and the number of its skills.
+// by hand. `folder` tells the version, the voice and the number of the skills of a plugin that has a folder.
 export const toolsInfo = () => {
   const page = (id: string) => {
     if (!folder(id)) return undefined;
@@ -227,14 +227,14 @@ export const toolsInfo = () => {
     const skills = existsSync(join(dir, "skills")) ? readdirSync(join(dir, "skills")).filter((s) => existsSync(join(dir, "skills", s, "SKILL.md"))).length : 0;
     return { version: word(json(join(dir, ".claude-plugin/plugin.json")).version), voice: existsSync(join(dir, "voice.json")), skills, update: canUpdate(id), remove: canRemove(id) };
   };
-  const tools = shown().map((t) => ({ id: t.id, name: t.name, about: t.about, url: t.url, path: path(t), skill: skilled(t), busy: busy.has(t.id), error: errors[t.id], plugin: page(t.id) }));
+  const tools = shown().map((t) => ({ id: t.id, name: t.name, about: t.about, url: t.url, path: path(t), skill: skilled(t), busy: busy.has(t.id), error: errors[t.id], folder: page(t.id) }));
   const own = (existsSync(PLUGINS) ? readdirSync(PLUGINS) : []).filter((id) => folder(id) && !TOOLS.some((t) => t.id === id)).map((id) => {
     const dir = join(PLUGINS, id);
     const manifest = json(join(dir, ".claude-plugin/plugin.json"));
-    return { id, name: word(json(join(dir, "voice.json")).name) ?? word(manifest.name) ?? id, about: word(manifest.description) ?? "", url: "", path: dir, skill: true, busy: false, error: undefined as string | undefined, plugin: page(id) };
+    return { id, name: word(json(join(dir, "voice.json")).name) ?? word(manifest.name) ?? id, about: (word(manifest.description) ?? "").replace(/\.$/, ""), url: "", path: dir, skill: true, busy: false, error: undefined as string | undefined, folder: page(id) };
   });
-  // The plugins that have a page come first.
-  return [...tools, ...own].sort((a, b) => Number(!!b.plugin) - Number(!!a.plugin));
+  // The plugins that are installed come first.
+  return [...tools, ...own].sort((a, b) => Number(!!b.folder) - Number(!!a.folder));
 };
 
 // Update: the newest version of a plugin. The folder before it stays one time in plugins-old/, because a person can
