@@ -10,7 +10,8 @@
 //    the user talks.
 // 3. rebuild_app gets a newer commit of the source, builds it, and its second call names the build of each part.
 //
-// REPRO=1 runs only the first steps of 1, which the code before this check passes too.
+// REPRO=1 runs only the first steps of 1, which the code before this check passes too. SHOTS=<folder> keeps a picture
+// of the settings.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { chromium, type Page } from "playwright-core";
@@ -139,6 +140,8 @@ try {
   await Bun.sleep(8_000);
   assert((await loads()) === 0, "behind other apps with the settings open, it still keeps the old screen");
   await visibility(false);
+  // SHOTS=<folder> keeps a picture of the update row, for the review.
+  if (process.env.SHOTS) await page.locator(".page .group", { hasText: "What's new" }).screenshot({ path: join(process.env.SHOTS, `settings-${REPRO ? "before" : "after"}.png`) });
   if (REPRO) {
     console.log(`the update row says: "${await settingsRow()}"`);
   } else {
