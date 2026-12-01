@@ -95,6 +95,8 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   const [kind, setKind] = useState<Entry["kind"]>("theme");
   const [query, setQuery] = useState("");
   // The values of each orb that is not on this computer, from the bridge, after the page of the orb opened.
+  // shortcut: the card of such an orb is empty until its page opens, because the list has no values; put the values in
+  // the list when orbs of the community come.
   const [seen, setSeen] = useState<Record<string, OrbValues>>({});
   // The pack or the orb that an install uses now, with the choice before it, until Keep, Back or 30 seconds.
   const [keep, setKeep] = useState<{ name: string; before: Record<string, string | null> }>();

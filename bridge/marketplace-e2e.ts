@@ -441,6 +441,10 @@ try {
   await opened(phone, "yonder://marketplace?entry=heyyonder/drift");
   await until(async () => (await title(phone)) === "Drift" && (await text(phone, ".market-acts .market-get")).startsWith("Use|"), "the phone shows the page of the orb that the computer installed, with Use");
   await phone.locator(".page-back").last().click();
+  await phone.locator(".market-kinds button", { hasText: "Orbs" }).click();
+  await until(async () => (await phone.locator(".market-row .market-orb .orb").count()) === 3, "the phone lists the orbs as rows, each with its orb");
+  await phone.waitForTimeout(500);
+  await phone.screenshot({ path: join(SHOTS, "phone-orbs.png") });
   await phone.evaluate(async () => (localStorage.setItem("orb", "drift"), (await import("/src/phone-config.ts" as string)).syncPhoneConfig()));
   await until(async () => phoneJson().orb === "drift", "a pick of an orb on the phone goes to phone.json, as the screen in use");
   // A touch screen swipes the pictures, so it has no arrows.
