@@ -2,6 +2,6 @@
   "id": "triggers",
   "name": "Triggers",
   "icon": "zap",
-  "home": false,
+  "group": 1,
   "settings": []
 }

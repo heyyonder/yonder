@@ -293,10 +293,10 @@ try {
   await page("document.querySelector('button[aria-label=Settings]').click()");
   await until("[...document.querySelectorAll('button.row.nav')].some(b => b.textContent.trim().startsWith('Plugins'))", "the settings open");
   await page("[...document.querySelectorAll('button.row.nav')].find(b => b.textContent.trim().startsWith('Plugins')).click()");
-  await until("[...document.querySelectorAll('.group .row span')].some(e => e.textContent.startsWith('1Password'))", "the 1Password row shows");
-  await page("[...document.querySelectorAll('.group .row span')].find(e => e.textContent.startsWith('1Password')).scrollIntoView({ block: 'center' })");
-  await until("[...document.querySelectorAll('.group .row span')].find(e => e.textContent.startsWith('1Password')).textContent.includes('items')", "the 1Password row loads its state", 10_000).catch(() => {});
-  const row = await page("[...document.querySelectorAll('.group .row span')].find(e => e.textContent.startsWith('1Password')).textContent");
+  await until("[...document.querySelectorAll('.group .row span')].some(e => e.firstChild?.textContent === '1Password')", "the 1Password row shows");
+  await page("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === '1Password').scrollIntoView({ block: 'center' })");
+  await until("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === '1Password').textContent.includes('items')", "the 1Password row loads its state", 10_000).catch(() => {});
+  const row = await page("[...document.querySelectorAll('.group .row span')].find(e => e.firstChild?.textContent === '1Password').textContent");
   assert(row.includes("Agent") && row.includes("3 items"), `the settings row shows the vault (${row})`);
   await shot("settings-row.png");
   await client.close();

@@ -11,6 +11,10 @@
     {"key": "lock", "control": "custom", "component": "lock", "label": "Face ID"},
     {"key": "channel", "type": "enum", "default": "production", "label": "Updates", "store": "config", "control": "segmented", "options": [{"value": "production", "label": "Stable"}, {"value": "staging", "label": "Beta"}], "help": "Beta gets the newest builds first, but they may have bugs.", "words": "updates channel beta stable staging production testers newest"},
     {"key": "build", "type": "string", "default": "", "label": "Build", "store": "config", "control": "text", "placeholder": "Latest", "help": "Empty gets each new build. A build number, such as 1390, installs that build and keeps it.", "words": "version build pin specific older downgrade rollback latest number"},
-    {"key": "update", "control": "custom", "component": "update", "label": "Version"}
+    {"key": "update", "control": "custom", "component": "update", "label": "Version"},
+    {"key": "defaultProfile", "control": "custom", "component": "defaultProfile", "label": "Default profile", "words": "default profile new tasks cli"},
+    {"key": "pair", "control": "custom", "component": "pair", "label": "Pair a phone"},
+    {"key": "vault", "control": "custom", "component": "vault", "label": "1Password"},
+    {"key": "backup", "control": "custom", "component": "backup", "label": "Backup"}
   ]
 }

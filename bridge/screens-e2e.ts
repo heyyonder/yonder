@@ -227,8 +227,8 @@ try {
   await tap(".page [aria-label=Summaries]");
   await expect(() => json(join(CONFIG, "config.json")).sumUp === false && json(join(CONFIG, "config.json")).contextGroup === true, 'a tap on Summaries writes "sumUp": false to config.json (POST /settings)');
   await until(`${on("Summaries")} === 'false'`, "the switch of Summaries is off");
-  // Detail is a dropdown: a native <select> on the iPhone, which CDP cannot tap, so the page picks it.
-  await page(`(() => { const s = [...document.querySelectorAll('.page .group .row')].find((r) => r.textContent.startsWith('Detail')).querySelector('select'); s.scrollIntoView({ block: 'center' }); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'verbose'); s.dispatchEvent(new Event('change', { bubbles: true })); return true })()`);
+  // Detail is a segmented control: the page clicks its Verbose button.
+  await page(`(() => { const b = [...[...document.querySelectorAll('.page .group .row')].find((r) => r.textContent.startsWith('Detail')).querySelectorAll('.seg button')].find((x) => x.textContent === 'Verbose'); b.scrollIntoView({ block: 'center' }); b.click(); return true })()`);
   await expect(() => json(join(CONFIG, "config.json")).contextDetail === "verbose", 'a pick of Verbose writes "contextDetail": "verbose" to config.json (POST /settings)');
   await shot("settings-appearance.png");
   await page(`document.querySelector(".page-back[aria-label='Back to Settings']").scrollIntoView({ block: 'start' })`);
@@ -449,7 +449,7 @@ try {
       },
       rows: ".page .page .page .group .row",
       close: async () => {
-        await go(".page-back[aria-label='Back to Profiles']", "", "!document.querySelector('.page .page .page')", "the page of the CLI closes");
+        await go(".page-back[aria-label='Back to Runtimes']", "", "!document.querySelector('.page .page .page')", "the page of the CLI closes");
         await page(`document.querySelector(".page-back[aria-label='Back to Settings']").scrollIntoView({ block: 'start' })`);
         await go(".page-back[aria-label='Back to Settings']", "", `${rows}.length === 0`, "the list of the sections shows again");
         await go(".page-back[aria-label=Back]", "", "!document.querySelector('.row.nav')", "the Settings close");

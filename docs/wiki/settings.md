@@ -7,8 +7,8 @@ The layout of the Settings: the sections, the words, and the place of each row. 
 ## The list
 
 - **The list has three boxes under the account card (`group` in `bridge/settings/`).** The first box is what does the
-  work: Runtimes, Automations and Plugins. The second box is the app on this device: Appearance, Voice and Keys. The
-  third box is the computers and the rest: Environments and General. One box of nine rows had no order that a user
+  work: Runtimes, Automations and Plugins. The second box is the app itself: its look, its voice and its keys
+  (Appearance, Voice and Keys). The third box is the computers and the rest: Environments and General. One box of nine rows had no order that a user
   can learn.
 - **A section is a list of things or a list of values, not both.** Runtimes, Automations, Plugins and Environments
   list things, and each thing opens its own page. Appearance, Voice, Keys and General hold values. A page that mixes
@@ -20,7 +20,7 @@ The layout of the Settings: the sections, the words, and the place of each row. 
   1Password and the Mods are in Plugins. General keeps what has no other section: how a message reaches an agent,
   this phone, the updates, the config file and Feedback. Before, each new row with no clear place went to General.
 - **Schedules and triggers are one section, Automations.** Both start an agent with no tap of the user, and both are
-  one type in the code. The section `triggers` stays, with `"home": false`, for a link of an older bridge.
+  one type in the code. The section `triggers` stays for an older screen.
 - **Usage opens from Runtimes, and Feedback from General.** Usage is the limit of the plan of a runtime. It is no
   number of the Yonder account. Feedback needs no account, and its row in Account showed only after a sign-in.
 - **Super user opens from Voice.** Most of its rows are the voice and the cost of the calls.
@@ -58,8 +58,9 @@ One word for one thing, on each page.
 - **One row is one label and one control.** An on and off value is a switch. A choice of two to four short words
   that fit beside the label is a segmented control. Each other choice is a dropdown. An action is a button with a
   verb. A row that opens a page has a chevron.
-- **Detail and Agent names are dropdowns.** Three words do not fit beside the label on a phone in a theme with large
-  or mono type.
+- **Detail is a segmented control, and Agent names is a dropdown.** The three words of Detail are 266 px wide at
+  most in the built-in styles, so they fit a row of 343 px on a phone of 375 px. The three words of Agent names are
+  longer, and its label is longer too.
 - **The text under a box tells only what the label cannot.** A label that needs a sentence is the wrong label.
 
 ## The limits
@@ -67,10 +68,11 @@ One word for one thing, on each page.
 - **The ids of the sections keep their old names.** `agents` is Runtimes, `tools` is Plugins, `schedules` is
   Automations, `mcp` is Claude app, and `environment` is Environments. The links of the app (`setSettings` in
   `src/App.tsx`) and the keys of the sync use the ids, so a new id breaks an older phone.
-- **Each section gets all the parts of the schema (`parts` in `src/Settings.tsx`).** So a part shows in the section
-  that the bridge gives it. A screen with an older bridge shows Default profile, Pair a phone, 1Password and the
-  backup file in General, where that bridge has them.
-- **A screen that is older than its bridge does not show a row that moved.** This is only a phone with two computers
-  of different versions, until the older computer updates.
-- **The config file and Feedback are no rows of the schema.** The screen draws them at the end of General, so an
-  older bridge shows them too.
+- **The screen moves a row to its new section, not the schema (`MOVED` in `src/Settings.tsx`).** Default profile,
+  Pair a phone, 1Password, the backup file and the Mods stay in the files of General and Appearance. A phone app can
+  hold an older screen, when the new screen needs a newer app. An older screen draws a row only in the section that
+  the bridge gives it, so a move in the schema takes the row away from that phone. For the same reason, Triggers has
+  no `"home": false`: the screen hides its row itself.
+- **An older screen shows the new names on its old layout.** It shows Runtimes, Automations with only the schedules,
+  and Triggers. It loses no row.
+- **The config file and Feedback are no rows of the schema.** The screen draws them at the end of General.

@@ -363,6 +363,11 @@ export const applyShortcuts = (values: Record<string, unknown>) => {
 // and a chevron. The phone also has Environment. Account is the card at the top of the list, as the Apple Account in iOS, and shows only
 // when the account section applies.
 type IconName = Parameters<typeof Icon>[0]["name"];
+// The rows that show in another section than the one of their file in bridge/settings/ (docs/wiki/settings.md). The
+// screen moves them, not the schema: a phone app that holds an older screen draws a row only in the section that the
+// bridge gives it, so a move in the schema takes the row away from that phone.
+const MOVED: Record<string, string> = { defaultProfile: "agents", pair: "environment", vault: "tools", backup: "account", mods: "tools", modsPhone: "tools" };
+const place = (all: Setting[]) => all.map((s) => (MOVED[s.key] ? { ...s, section: MOVED[s.key] } : s));
 // The settings that the search finds (src/find.ts). `words` are other words for the setting, so that "dark mode" finds
 // Theme. `row` is the text of the row or the heading that the section scrolls to, when it is not the name. An empty
 // `row` opens the section at the top. `mac` and `phone` give the rows that show on one device only. `superuser` gives the
@@ -557,7 +562,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   useEffect(() => void (phone && loadMacs()), []);
   // The schema of the Settings with the values (bridge/settings/). A change shows at once, and a refusal of the
   // bridge loads the true values again.
-  const [schema, setSchema] = useState<Setting[]>(SCHEMA as Setting[]);
+  const [schema, setSchema] = useState<Setting[]>(() => place(SCHEMA as Setting[]));
   const [sectionList, setSectionList] = useState<Section[]>(SECTIONS);
   // A load that started before a change gives the old values, so its answer goes: a tap in the first second of the
   // Settings kept its color for a moment and then went back.
@@ -568,7 +573,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     const at = changes.current;
     return yonder.settings.all().then((a) => {
       if (at !== changes.current) return;
-      setSchema(a.settings);
+      setSchema(place(a.settings));
       setSectionList(a.sections.filter((s) => SECTIONS.some((x) => x.id === s.id) || a.settings.some((x) => x.section === s.id)));
     }, () => {});
   };
@@ -804,7 +809,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // Omarchy and the phones have no keys of their own. The name of Agents is the word of the user, such as Tasks.
   const sections = sectionList.filter((s) => !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.superuser && !superuser)).map((s) => ({ ...s, name: swap(s.name) }));
   const nameOf = (id: string) => sections.find((s) => s.id === id)?.name ?? "";
-  const home = sections.filter((s) => s.id !== "account" && s.home !== false);
+  // The list of the sections. Triggers has no row: Automations (the section "schedules") shows the triggers.
+  const home = sections.filter((s) => s.id !== "account" && s.id !== "triggers" && s.home !== false);
   // A key does one thing: the key of one action goes off for the others. Each change goes to keybindings.json.
   const chooseKey = (action: keyof Keys, key: string) => {
     const next = { ...keys, [action]: key };
@@ -862,7 +868,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // The CLIs other than Claude Code are rows of the Agents section too, so that "codex" finds them.
   const index: Entry[] = [
     ...INDEX.map((e) => (e.section === "usage" ? { ...e, name: `${claude.plan?.name ?? "Claude Code"} usage`, row: claude.plan?.name ?? "Claude Code" } : e)),
-    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone" })),
+    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone", agent: s.store === "claude" ? "claude" : undefined })),
     ...clis.clis.filter((c) => c.id !== "claude").map((c) => ({ section: "agents", name: c.name, row: "", agent: c.base ?? c.id, words: "cli install update sign in model effort permissions profile" }))];
   // The name of the section is a word of each of its settings too, so that "voice" finds the rows of Voice.
   const results = find(query, index.map((e) => ({ ...e, words: `${e.words} ${nameOf(e.section)}` })).filter((e) => sections.some((s) => s.id === e.section) && !(e.mac && phone) && !(e.phone && !phone) && !(e.superuser && !superuser)));
@@ -1094,8 +1100,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   };
 
   // The parts of the Settings that are not plain values, by the `component` of their row in the schema
-  // (bridge/settings/). Each section gets all the parts, so a part shows in the section that the bridge gives it. An
-  // older bridge still has Default profile, Pair a phone, 1Password and the backup file in General.
+  // (bridge/settings/). Each section gets all the parts, so a part shows in the section of its row (MOVED).
   const parts: Record<string, ReactNode> = {
             defaultProfile: (
               <>
@@ -1227,8 +1232,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             backup: <BackupRow />,
             agentName: <AgentWord value={schema.find((s) => s.key === "agentName")?.value} onSave={(v) => setOne("agentName", v)} />,
   };
-  // The backup file of the Account page (src/Backup.tsx), with and with no account. An older bridge has its row in
-  // General, so no heading shows here.
+  // The backup file of the Account page (src/Backup.tsx), with and with no account.
   const backupFile = schema.some((s) => s.section === "account" && s.component === "backup") && (
     <>
       <h2 className="page-section">Backup file</h2>
@@ -1286,8 +1290,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
                 <Icon name="forward" size={16} />
               </button>
             </div>
-            {/* One box for each group of sections (`group` in bridge/settings/): what does the work, the app on this
-                device, then the computers and the rest. A section with no group is in the last box. */}
+            {/* One box for each group of sections (`group` in bridge/settings/): what does the work, the look, the voice
+                and the keys of the app, then the computers and the rest. A section with no group is in the last box. */}
             {[...new Set(home.map((s) => s.group ?? 9))].sort().map((g) => (
               <div key={g} className="group">
                 {home
@@ -1700,7 +1704,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           </div>
         )}
 
-        {/* Automations (the section "schedules") has both lists. The section "triggers" stays for a link of an older bridge. */}
+        {/* Automations (the section "schedules") has both lists. The section "triggers" stays for an older screen. */}
         {starts && (section === "schedules" ? [false, true] : [true]).map((t) => (
           <ScheduleList key={String(t)} title={section === "schedules" ? (t ? "Triggers" : "Schedules") : undefined} list={schedules.filter((s) => isTrigger(s) === t)} triggers={t} onOpen={setSchedule} />
         ))}

@@ -3,9 +3,5 @@
   "name": "Plugins",
   "icon": "wrench",
   "group": 1,
-  "settings": [
-    {"key": "mods", "type": "boolean", "default": true, "label": "Mods", "group": "mods", "store": "config", "control": "toggle", "words": "mods plugins claude code band pane status line toast", "sync": true},
-    {"key": "modsPhone", "type": "boolean", "default": false, "label": "Mods on the phone", "group": "mods", "store": "config", "control": "toggle", "help": "Show what the Claude Code mods of each agent draw: the band over the message box, the status lines and the toasts under it, and the panes.", "words": "mods plugins claude code band pane status line toast phone mobile", "sync": true},
-    {"key": "vault", "control": "custom", "component": "vault", "label": "1Password"}
-  ]
+  "settings": []
 }

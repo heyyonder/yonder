@@ -19,11 +19,15 @@ import account from "./account.json";
 import superuser from "./superuser.json";
 
 // `superuser`: the section shows only to a super user of yonder.so (src/Settings.tsx).
-// `group`: the box of the section in the list: 1 for what does the work, 2 for the app on this device, 3 for the
-// computers and the rest. A section with no group goes to the last box.
+// `group`: the box of the section in the list: 1 for what does the work, 2 for the look, the voice and the keys of the
+// app, 3 for the computers and the rest. A section with no group goes to the last box.
 // `home`: false hides the section from the list. Usage opens from Runtimes, Feedback from General, Claude app (mcp)
-// from Environments, and Super user from Voice. Triggers show in Automations (schedules).
+// from Environments, and Super user from Voice. The screen shows the triggers in Automations (schedules), and hides
+// Triggers from the list itself.
+// shortcut: a row that the screen shows in another section (MOVED in src/Settings.tsx) stays in its old file, because
+// a phone app with an older screen draws a row only in the section of this schema. Move the rows when no phone app
+// in use holds a screen from before MOVED.
 export type Section = { id: string; name: string; icon: string; group?: number; only?: "phone" | "mac"; superuser?: boolean; home?: boolean; settings: Record<string, unknown>[] };
-export const SECTIONS = [agents, schedules, tools, appearance, voice, keys, environment, general, account, usage, feedback, mcp, triggers, superuser] as Section[];
+export const SECTIONS = [agents, schedules, triggers, tools, appearance, voice, keys, environment, general, account, usage, feedback, mcp, superuser] as Section[];
 // Each setting with the id of its section.
 export const SCHEMA = SECTIONS.flatMap((s) => s.settings.map((x) => ({ ...x, section: s.id })));

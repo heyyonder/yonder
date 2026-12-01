@@ -162,10 +162,13 @@ try {
   await page("document.querySelector('.page [role=switch]').focus()");
   await key("ArrowDown");
   assert(await page("document.activeElement.getAttribute('role') !== 'switch' && !!document.activeElement.closest('.page')"), `↓ on a switch moves the focus on (${await page(focused)})`);
-  assert((await page(focused)) === "Normal", "the menu button is next");
+  // Agent names, the row over the switch, is a menu button.
   await key("ArrowUp");
-  assert((await page(focused)) === "Summaries" && !(await page("!!document.querySelector('[role=listbox]:not([data-closed])')")), "↑ on a menu button moves on and does not open the menu");
-  await key("ArrowDown");
+  await key("ArrowUp");
+  assert((await page(focused)) === "Numbers", `the menu button is over the switch (${await page(focused)})`);
+  await key("ArrowUp");
+  assert((await page(focused)) !== "Numbers" && !(await page("!!document.querySelector('[role=listbox]:not([data-closed])')")), `↑ on a menu button moves on and does not open the menu (${await page(focused)})`);
+  await page("[...document.querySelectorAll('.page [aria-haspopup=listbox]')].find((b) => b.textContent.includes('Numbers')).focus()");
   await key("Enter");
   await until("!!document.querySelector('[role=listbox]:not([data-closed])')", "Enter opens the menu");
   await key("Escape");
