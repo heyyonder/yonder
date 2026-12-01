@@ -1,0 +1,1921 @@
+{
+ "claude": "~/.local/bin/claude",
+ "model": "haiku",
+ "at": "2026-12-01T02:00:07.655Z",
+ "samples": [
+  {
+   "route": "sdk",
+   "config": "real",
+   "round": 0,
+   "cold": {
+    "firstToken": 3804,
+    "firstMessage": 3808,
+    "done": 3821,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 27428,
+     "cacheRead": 11467,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1616,
+    "firstMessage": 1616,
+    "done": 1626,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 32318,
+     "cacheRead": 16108,
+     "output": 73
+    }
+   },
+   "rss": 423,
+   "tool": {
+    "firstToken": 4242,
+    "firstMessage": 4242,
+    "done": 4250,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 1909,
+     "cacheRead": 97044,
+     "output": 148
+    },
+    "toolLag": -2258
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 269,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false,
+    "mcpStatusMs": 2,
+    "mcpServers": 12,
+    "commands": 178
+   }
+  },
+  {
+   "route": "bg-type",
+   "config": "real",
+   "round": 0,
+   "cold": {
+    "firstMessage": 5294,
+    "fileLag": 145,
+    "done": 5294,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 30865,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 3310,
+    "fileLag": 1547,
+    "done": 3310,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35099,
+     "cacheRead": 33648,
+     "output": 4
+    }
+   },
+   "rss": 533,
+   "tool": {
+    "firstMessage": 6875,
+    "fileLag": 1717,
+    "done": 6875,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 12440,
+     "cacheRead": 125485,
+     "output": 149
+    },
+    "toolLag": 128
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "bg",
+   "config": "real",
+   "round": 0,
+   "cold": {
+    "firstMessage": 4011,
+    "fileLag": 133,
+    "done": 4011,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 32500,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 2987,
+    "fileLag": 152,
+    "done": 2987,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 25896,
+     "cacheRead": 33606,
+     "output": 4
+    }
+   },
+   "rss": 511,
+   "tool": {
+    "firstMessage": 8428,
+    "fileLag": 1790,
+    "done": 8428,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 15023,
+     "cacheRead": 118013,
+     "output": 147
+    },
+    "toolLag": 112
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "print",
+   "config": "real",
+   "round": 0,
+   "cold": {
+    "firstToken": 5505,
+    "firstMessage": 5511,
+    "done": 5522,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 51405,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1857,
+    "firstMessage": 1861,
+    "done": 1878,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33944,
+     "cacheRead": 19382,
+     "output": 4
+    }
+   },
+   "rss": 0,
+   "tool": {
+    "firstToken": 5444,
+    "firstMessage": 5445,
+    "done": 5457,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11303,
+     "cacheRead": 104866,
+     "output": 147
+    },
+    "toolLag": -2521
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 25,
+    "mcp": 1,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "stream",
+   "config": "real",
+   "round": 0,
+   "cold": {
+    "firstToken": 3554,
+    "firstMessage": 3561,
+    "done": 3575,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 27570,
+     "cacheRead": 14783,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1194,
+    "firstMessage": 1194,
+    "done": 1208,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33547,
+     "cacheRead": 19424,
+     "output": 4
+    }
+   },
+   "rss": 420,
+   "tool": {
+    "firstToken": 4089,
+    "firstMessage": 4090,
+    "done": 4096,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10908,
+     "cacheRead": 95460,
+     "output": 148
+    },
+    "toolLag": -2291
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "acp",
+   "config": "real",
+   "round": 0,
+   "cold": {
+    "firstToken": 3825,
+    "done": 3849,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 25073,
+     "cacheRead": 19424,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1198,
+    "done": 1202,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 32610,
+     "cacheRead": 19424,
+     "output": 4
+    }
+   },
+   "rss": 538,
+   "tool": {
+    "firstToken": 4426,
+    "done": 4435,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 7825,
+     "cacheRead": 96667,
+     "output": 146
+    },
+    "toolLag": -2249
+   },
+   "info": {
+    "version": "adapter 0.113.0"
+   }
+  },
+  {
+   "route": "pty",
+   "config": "real",
+   "round": 0,
+   "cold": {
+    "firstMessage": 3661,
+    "fileLag": 159,
+    "done": 3661,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23527,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 1945,
+    "fileLag": 144,
+    "done": 1945,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 34726,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "rss": 555,
+   "tool": {
+    "firstMessage": 5979,
+    "fileLag": 161,
+    "done": 5979,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 12659,
+     "cacheRead": 123346,
+     "output": 147
+    },
+    "toolLag": 120
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "acp",
+   "config": "real",
+   "round": 1,
+   "cold": {
+    "firstToken": 3864,
+    "done": 3882,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23470,
+     "cacheRead": 19384,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1268,
+    "done": 1275,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 32620,
+     "cacheRead": 19384,
+     "output": 4
+    }
+   },
+   "rss": 532,
+   "tool": {
+    "firstToken": 4545,
+    "done": 4556,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 9440,
+     "cacheRead": 94994,
+     "output": 148
+    },
+    "toolLag": -2255
+   },
+   "info": {
+    "version": "adapter 0.113.0"
+   }
+  },
+  {
+   "route": "sdk",
+   "config": "real",
+   "round": 1,
+   "cold": {
+    "firstToken": 4237,
+    "firstMessage": 4248,
+    "done": 4270,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 25040,
+     "cacheRead": 16108,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1254,
+    "firstMessage": 1255,
+    "done": 1266,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33525,
+     "cacheRead": 16108,
+     "output": 4
+    }
+   },
+   "rss": 430,
+   "tool": {
+    "firstToken": 4329,
+    "firstMessage": 4331,
+    "done": 4340,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 8777,
+     "cacheRead": 90918,
+     "output": 149
+    },
+    "toolLag": -2242
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false,
+    "mcpStatusMs": 5,
+    "mcpServers": 12,
+    "commands": 178
+   }
+  },
+  {
+   "route": "print",
+   "config": "real",
+   "round": 1,
+   "cold": {
+    "firstToken": 5674,
+    "firstMessage": 5678,
+    "done": 5742,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 51405,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1672,
+    "firstMessage": 1676,
+    "done": 1687,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 53326,
+     "output": 4
+    }
+   },
+   "rss": 0,
+   "tool": {
+    "firstToken": 5967,
+    "firstMessage": 5968,
+    "done": 5978,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11305,
+     "cacheRead": 104866,
+     "output": 251
+    },
+    "toolLag": -2460
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 25,
+    "mcp": 1,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "stream",
+   "config": "real",
+   "round": 1,
+   "cold": {
+    "firstToken": 3808,
+    "firstMessage": 3812,
+    "done": 3826,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 22929,
+     "cacheRead": 19384,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1348,
+    "firstMessage": 1349,
+    "done": 1364,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33547,
+     "cacheRead": 19384,
+     "output": 4
+    }
+   },
+   "rss": 409,
+   "tool": {
+    "firstToken": 4408,
+    "firstMessage": 4409,
+    "done": 4418,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10907,
+     "cacheRead": 95380,
+     "output": 147
+    },
+    "toolLag": -2282
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "bg",
+   "config": "real",
+   "round": 1,
+   "cold": {
+    "firstMessage": 4016,
+    "fileLag": 139,
+    "done": 4016,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 31800,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 4660,
+    "fileLag": 1512,
+    "done": 4660,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33037,
+     "cacheRead": 23779,
+     "output": 4
+    }
+   },
+   "rss": 521,
+   "tool": {
+    "firstMessage": 8728,
+    "fileLag": 2368,
+    "done": 8728,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 39395,
+     "cacheRead": 92501,
+     "output": 148
+    },
+    "toolLag": 124
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "pty",
+   "config": "real",
+   "round": 1,
+   "cold": {
+    "firstMessage": 3764,
+    "fileLag": 152,
+    "done": 3764,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23776,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 1757,
+    "fileLag": 142,
+    "done": 1757,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35661,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "rss": 570,
+   "tool": {
+    "firstMessage": 5199,
+    "fileLag": 164,
+    "done": 5199,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 12175,
+     "cacheRead": 123359,
+     "output": 148
+    },
+    "toolLag": 126
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "bg-type",
+   "config": "real",
+   "round": 1,
+   "cold": {
+    "firstMessage": 4096,
+    "fileLag": 138,
+    "done": 4096,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 31484,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "done": 3743,
+    "firstMessage": 3743,
+    "fileLag": 1688,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 34470,
+     "cacheRead": 33607,
+     "output": 86
+    }
+   },
+   "rss": 511,
+   "tool": {
+    "firstMessage": 7192,
+    "fileLag": 2284,
+    "done": 7192,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 395,
+     "cacheRead": 136360,
+     "output": 153
+    },
+    "toolLag": 124
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "print",
+   "config": "real",
+   "round": 2,
+   "cold": {
+    "firstToken": 5701,
+    "firstMessage": 5704,
+    "done": 5720,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 29382,
+     "cacheRead": 19382,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 2140,
+    "firstMessage": 2141,
+    "done": 2165,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 31646,
+     "cacheRead": 19382,
+     "output": 91
+    }
+   },
+   "rss": 0,
+   "tool": {
+    "firstToken": 4816,
+    "firstMessage": 4817,
+    "done": 4834,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10547,
+     "cacheRead": 102264,
+     "output": 144
+    },
+    "toolLag": -2214
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 25,
+    "mcp": 1,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "bg-type",
+   "config": "real",
+   "round": 2,
+   "cold": {
+    "firstMessage": 3953,
+    "fileLag": 140,
+    "done": 3953,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 31882,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "done": 4376,
+    "firstMessage": 4376,
+    "fileLag": 1705,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35447,
+     "cacheRead": 33648,
+     "output": 61
+    }
+   },
+   "rss": 540,
+   "tool": {
+    "firstMessage": 6919,
+    "fileLag": 1887,
+    "done": 6919,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 368,
+     "cacheRead": 138371,
+     "output": 151
+    },
+    "toolLag": 122
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "pty",
+   "config": "real",
+   "round": 2,
+   "cold": {
+    "firstMessage": 3700,
+    "fileLag": 152,
+    "done": 3700,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23523,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 2090,
+    "fileLag": 143,
+    "done": 2090,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35670,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "rss": 592,
+   "tool": {
+    "firstMessage": 5013,
+    "fileLag": 140,
+    "done": 5013,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 12436,
+     "cacheRead": 123115,
+     "output": 147
+    },
+    "toolLag": 117
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "acp",
+   "config": "real",
+   "round": 2,
+   "cold": {
+    "firstToken": 3786,
+    "done": 3807,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23470,
+     "cacheRead": 19424,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 2090,
+    "done": 2100,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 32620,
+     "cacheRead": 19424,
+     "output": 4
+    }
+   },
+   "rss": 547,
+   "tool": {
+    "firstToken": 3933,
+    "done": 3946,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10834,
+     "cacheRead": 96468,
+     "output": 148
+    },
+    "toolLag": -2055
+   },
+   "info": {
+    "version": "adapter 0.113.0"
+   }
+  },
+  {
+   "route": "sdk",
+   "config": "real",
+   "round": 2,
+   "cold": {
+    "firstToken": 3465,
+    "firstMessage": 3469,
+    "done": 3483,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 22929,
+     "cacheRead": 16108,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1262,
+    "firstMessage": 1262,
+    "done": 1271,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33547,
+     "cacheRead": 16108,
+     "output": 4
+    }
+   },
+   "rss": 423,
+   "tool": {
+    "firstToken": 3872,
+    "firstMessage": 3873,
+    "done": 3883,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10908,
+     "cacheRead": 88829,
+     "output": 147
+    },
+    "toolLag": -1852
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false,
+    "mcpStatusMs": 2,
+    "mcpServers": 12,
+    "commands": 177
+   }
+  },
+  {
+   "route": "bg",
+   "config": "real",
+   "round": 2,
+   "cold": {
+    "firstMessage": 4325,
+    "fileLag": 136,
+    "done": 4325,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 32582,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 4768,
+    "fileLag": 1757,
+    "done": 4768,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 25951,
+     "cacheRead": 33646,
+     "output": 4
+    }
+   },
+   "rss": 512,
+   "tool": {
+    "firstMessage": 8508,
+    "fileLag": 2539,
+    "done": 8508,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 14858,
+     "cacheRead": 118050,
+     "output": 151
+    },
+    "toolLag": 118
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "stream",
+   "config": "real",
+   "round": 2,
+   "cold": {
+    "firstToken": 3459,
+    "firstMessage": 3463,
+    "done": 3472,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23437,
+     "cacheRead": 19424,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1330,
+    "firstMessage": 1330,
+    "done": 1341,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33535,
+     "cacheRead": 19424,
+     "output": 4
+    }
+   },
+   "rss": 406,
+   "tool": {
+    "firstToken": 3892,
+    "firstMessage": 3893,
+    "done": 3903,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10387,
+     "cacheRead": 95956,
+     "output": 147
+    },
+    "toolLag": -1999
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "acp",
+   "config": "real",
+   "round": 3,
+   "cold": {
+    "firstToken": 3810,
+    "done": 3836,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 42346,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1978,
+    "done": 1988,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 10603,
+     "cacheRead": 42361,
+     "output": 4
+    }
+   },
+   "rss": 549,
+   "tool": {
+    "firstToken": 4559,
+    "done": 4571,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10905,
+     "cacheRead": 95446,
+     "output": 145
+    },
+    "toolLag": -1947
+   },
+   "info": {
+    "version": "adapter 0.113.0"
+   }
+  },
+  {
+   "route": "bg",
+   "config": "real",
+   "round": 3,
+   "cold": {
+    "firstMessage": 3964,
+    "fileLag": 129,
+    "done": 3964,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 30866,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 4969,
+    "fileLag": 1751,
+    "done": 4969,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23450,
+     "cacheRead": 33649,
+     "output": 4
+    }
+   },
+   "rss": 518,
+   "tool": {
+    "firstMessage": 7839,
+    "fileLag": 1929,
+    "done": 7839,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 14862,
+     "cacheRead": 113976,
+     "output": 152
+    },
+    "toolLag": 128
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "pty",
+   "config": "real",
+   "round": 3,
+   "cold": {
+    "firstMessage": 4176,
+    "fileLag": 158,
+    "done": 4176,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 25243,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 1686,
+    "fileLag": 132,
+    "done": 1686,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35638,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "rss": 587,
+   "tool": {
+    "firstMessage": 4876,
+    "fileLag": 135,
+    "done": 4876,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10684,
+     "cacheRead": 124803,
+     "output": 147
+    },
+    "toolLag": 117
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "print",
+   "config": "real",
+   "round": 3,
+   "cold": {
+    "firstToken": 5543,
+    "firstMessage": 5544,
+    "done": 5561,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 36664,
+     "cacheRead": 14781,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1901,
+    "firstMessage": 1904,
+    "done": 1911,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33944,
+     "cacheRead": 19422,
+     "output": 4
+    }
+   },
+   "rss": 0,
+   "tool": {
+    "firstToken": 4958,
+    "firstMessage": 4961,
+    "done": 4971,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11304,
+     "cacheRead": 104946,
+     "output": 148
+    },
+    "toolLag": -2001
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 25,
+    "mcp": 1,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "stream",
+   "config": "real",
+   "round": 3,
+   "cold": {
+    "firstToken": 3328,
+    "firstMessage": 3332,
+    "done": 3344,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 42313,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1199,
+    "firstMessage": 1200,
+    "done": 1207,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 52931,
+     "output": 4
+    }
+   },
+   "rss": 444,
+   "tool": {
+    "firstToken": 4532,
+    "firstMessage": 4533,
+    "done": 4544,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10906,
+     "cacheRead": 95380,
+     "output": 146
+    },
+    "toolLag": -2086
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "sdk",
+   "config": "real",
+   "round": 3,
+   "cold": {
+    "firstToken": 3442,
+    "firstMessage": 3450,
+    "done": 3460,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 39037,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1299,
+    "firstMessage": 1299,
+    "done": 1313,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 9655,
+     "cacheRead": 39052,
+     "output": 4
+    }
+   },
+   "rss": 420,
+   "tool": {
+    "firstToken": 4307,
+    "firstMessage": 4307,
+    "done": 4317,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11356,
+     "cacheRead": 89275,
+     "output": 149
+    },
+    "toolLag": -2319
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false,
+    "mcpStatusMs": 3,
+    "mcpServers": 12,
+    "commands": 178
+   }
+  },
+  {
+   "route": "bg-type",
+   "config": "real",
+   "round": 3,
+   "cold": {
+    "firstMessage": 4154,
+    "fileLag": 146,
+    "done": 4154,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 31114,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 3332,
+    "fileLag": 1557,
+    "done": 3332,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35087,
+     "cacheRead": 33647,
+     "output": 4
+    }
+   },
+   "rss": 546,
+   "tool": {
+    "firstMessage": 4880,
+    "fileLag": 113,
+    "done": 4880,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 12178,
+     "cacheRead": 125721,
+     "output": 149
+    },
+    "toolLag": 109
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "pty",
+   "config": "real",
+   "round": 4,
+   "cold": {
+    "firstMessage": 4120,
+    "fileLag": 148,
+    "done": 4120,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23522,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 1877,
+    "fileLag": 138,
+    "done": 1877,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35669,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "rss": 579,
+   "tool": {
+    "firstMessage": 4945,
+    "fileLag": 136,
+    "done": 4945,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 12436,
+     "cacheRead": 123113,
+     "output": 147
+    },
+    "toolLag": 111
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "bg-type",
+   "config": "real",
+   "round": 4,
+   "cold": {
+    "firstMessage": 4142,
+    "fileLag": 122,
+    "done": 4142,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 30782,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 3661,
+    "fileLag": 1820,
+    "done": 3661,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35057,
+     "cacheRead": 33607,
+     "output": 4
+    }
+   },
+   "rss": 605,
+   "tool": {
+    "firstMessage": 6701,
+    "fileLag": 1570,
+    "done": 6701,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 12441,
+     "cacheRead": 125319,
+     "output": 150
+    },
+    "toolLag": 110
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "print",
+   "config": "real",
+   "round": 4,
+   "cold": {
+    "firstToken": 5579,
+    "firstMessage": 5583,
+    "done": 5596,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 51405,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1801,
+    "firstMessage": 1805,
+    "done": 1814,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 53326,
+     "output": 4
+    }
+   },
+   "rss": 0,
+   "tool": {
+    "firstToken": 5248,
+    "firstMessage": 5248,
+    "done": 5260,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11300,
+     "cacheRead": 104866,
+     "output": 144
+    },
+    "toolLag": -2335
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 25,
+    "mcp": 1,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "acp",
+   "config": "real",
+   "round": 4,
+   "cold": {
+    "firstToken": 3737,
+    "done": 3759,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 42346,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1065,
+    "done": 1082,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 52964,
+     "output": 4
+    }
+   },
+   "rss": 539,
+   "tool": {
+    "firstToken": 4847,
+    "done": 4859,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11473,
+     "cacheRead": 95817,
+     "output": 342
+    },
+    "toolLag": -1800
+   },
+   "info": {
+    "version": "adapter 0.113.0"
+   }
+  },
+  {
+   "route": "sdk",
+   "config": "real",
+   "round": 4,
+   "cold": {
+    "firstToken": 3956,
+    "firstMessage": 3960,
+    "done": 3972,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 41148,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1132,
+    "firstMessage": 1133,
+    "done": 1144,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 49633,
+     "output": 4
+    }
+   },
+   "rss": 416,
+   "tool": {
+    "firstToken": 3732,
+    "firstMessage": 3732,
+    "done": 3741,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 8775,
+     "cacheRead": 90918,
+     "output": 147
+    },
+    "toolLag": -1893
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false,
+    "mcpStatusMs": 3,
+    "mcpServers": 12,
+    "commands": 178
+   }
+  },
+  {
+   "route": "bg",
+   "config": "real",
+   "round": 4,
+   "cold": {
+    "firstMessage": 4071,
+    "fileLag": 156,
+    "done": 4071,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 31801,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 4612,
+    "fileLag": 1680,
+    "done": 4612,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 25164,
+     "cacheRead": 33609,
+     "output": 4
+    }
+   },
+   "rss": 504,
+   "tool": {
+    "firstMessage": 8176,
+    "fileLag": 1800,
+    "done": 8176,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 15801,
+     "cacheRead": 116704,
+     "output": 151
+    },
+    "toolLag": 116
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "stream",
+   "config": "real",
+   "round": 4,
+   "cold": {
+    "firstToken": 3448,
+    "firstMessage": 3455,
+    "done": 3468,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 42313,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1059,
+    "firstMessage": 1060,
+    "done": 1068,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 52931,
+     "output": 4
+    }
+   },
+   "rss": 421,
+   "tool": {
+    "firstToken": 4066,
+    "firstMessage": 4066,
+    "done": 4073,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10906,
+     "cacheRead": 95380,
+     "output": 146
+    },
+    "toolLag": -2100
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "acp",
+   "config": "real",
+   "round": 5,
+   "cold": {
+    "firstToken": 3797,
+    "done": 3818,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 42894,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1367,
+    "done": 1379,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 10083,
+     "cacheRead": 42909,
+     "output": 4
+    }
+   },
+   "rss": 544,
+   "tool": {
+    "firstToken": 4310,
+    "done": 4323,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10385,
+     "cacheRead": 96022,
+     "output": 145
+    },
+    "toolLag": -1725
+   },
+   "info": {
+    "version": "adapter 0.113.0"
+   }
+  },
+  {
+   "route": "bg",
+   "config": "real",
+   "round": 5,
+   "cold": {
+    "firstMessage": 3957,
+    "fileLag": 126,
+    "done": 3957,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 30783,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 4703,
+    "fileLag": 1644,
+    "done": 4703,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23532,
+     "cacheRead": 33608,
+     "output": 4
+    }
+   },
+   "rss": 524,
+   "tool": {
+    "firstMessage": 8553,
+    "fileLag": 2518,
+    "done": 8553,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 13855,
+     "cacheRead": 113794,
+     "output": 151
+    },
+    "toolLag": 123
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "bg-type",
+   "config": "real",
+   "round": 5,
+   "cold": {
+    "firstMessage": 4136,
+    "fileLag": 148,
+    "done": 4136,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 31882,
+     "cacheRead": 25735,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 3412,
+    "fileLag": 1591,
+    "done": 3412,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 35076,
+     "cacheRead": 33648,
+     "output": 4
+    }
+   },
+   "rss": 518,
+   "tool": {
+    "firstMessage": 6690,
+    "fileLag": 1816,
+    "done": 6690,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11404,
+     "cacheRead": 126479,
+     "output": 153
+    },
+    "toolLag": 128
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "sdk",
+   "config": "real",
+   "round": 5,
+   "cold": {
+    "firstToken": 3995,
+    "firstMessage": 3999,
+    "done": 4008,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 26812,
+     "cacheRead": 16108,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1416,
+    "firstMessage": 1417,
+    "done": 1428,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 33516,
+     "cacheRead": 16108,
+     "output": 4
+    }
+   },
+   "rss": 423,
+   "tool": {
+    "firstToken": 4225,
+    "firstMessage": 4226,
+    "done": 4237,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 6996,
+     "cacheRead": 92681,
+     "output": 149
+    },
+    "toolLag": -2155
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false,
+    "mcpStatusMs": 2,
+    "mcpServers": 12,
+    "commands": 178
+   }
+  },
+  {
+   "route": "print",
+   "config": "real",
+   "round": 5,
+   "cold": {
+    "firstToken": 6125,
+    "firstMessage": 6130,
+    "done": 6145,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 51445,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1753,
+    "firstMessage": 1758,
+    "done": 1767,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 53366,
+     "output": 4
+    }
+   },
+   "rss": 0,
+   "tool": {
+    "firstToken": 4931,
+    "firstMessage": 4931,
+    "done": 4941,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 11305,
+     "cacheRead": 104946,
+     "output": 149
+    },
+    "toolLag": -2184
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 25,
+    "mcp": 1,
+    "limit": "seven_day",
+    "overage": false
+   }
+  },
+  {
+   "route": "pty",
+   "config": "real",
+   "round": 5,
+   "cold": {
+    "firstMessage": 3794,
+    "fileLag": 147,
+    "done": 3794,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 23239,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstMessage": 1901,
+    "fileLag": 133,
+    "done": 1901,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 36046,
+     "cacheRead": 31893,
+     "output": 4
+    }
+   },
+   "rss": 580,
+   "tool": {
+    "firstMessage": 5107,
+    "fileLag": 152,
+    "done": 5107,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 13097,
+     "cacheRead": 123207,
+     "output": 148
+    },
+    "toolLag": 121
+   },
+   "info": {
+    "version": "2.1.333"
+   }
+  },
+  {
+   "route": "stream",
+   "config": "real",
+   "round": 5,
+   "cold": {
+    "firstToken": 3456,
+    "firstMessage": 3464,
+    "done": 3476,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 42313,
+     "output": 4
+    }
+   },
+   "warm": {
+    "firstToken": 1093,
+    "firstMessage": 1093,
+    "done": 1107,
+    "usage": {
+     "input": 2,
+     "cacheWrite": 0,
+     "cacheRead": 52931,
+     "output": 4
+    }
+   },
+   "rss": 430,
+   "tool": {
+    "firstToken": 4347,
+    "firstMessage": 4351,
+    "done": 4364,
+    "usage": {
+     "input": 4,
+     "cacheWrite": 10907,
+     "cacheRead": 95380,
+     "output": 147
+    },
+    "toolLag": -2315
+   },
+   "info": {
+    "version": "2.1.333",
+    "auth": "none",
+    "model": "claude-haiku-5-5",
+    "tools": 354,
+    "mcp": 12,
+    "limit": "seven_day",
+    "overage": false
+   }
+  }
+ ]
+}
