@@ -4577,8 +4577,10 @@ html[data-phone] .titlebar {
    with iOS 26 draws them in native Liquid Glass (src/chrome.ts). The status and the title center on them.
    The Mac has the same glass circles, smaller for a mouse: 32 px in a conversation, a settings page and the card, and
    28 px in the title bar, which keeps the height of the traffic lights. A circle does not
-   break onto two lines in a narrow window, as a text button does. */
-:is(.titlebar, .convo-head, .page-head) .icon {
+   break onto two lines in a narrow window, as a text button does. The arrows of the pictures of the Marketplace are the
+   same circles. */
+:is(.titlebar, .convo-head, .page-head) .icon,
+.market-arrow {
   position: relative;
   isolation: isolate;
   width: 44px;
@@ -4592,7 +4594,8 @@ html[data-phone] :is(.titlebar, .convo-head, .page-head) .icon .svg-icon {
   width: 20px;
   height: 20px;
 }
-html:not([data-phone]) :is(.convo-head, .page-head) .icon {
+html:not([data-phone]) :is(.convo-head, .page-head) .icon,
+.market-arrow {
   width: 32px;
   height: 32px;
 }
@@ -4883,6 +4886,7 @@ html[data-phone] .tablist {
 html[data-phone] .tablist::after,
 html[data-phone] .glass-plus::after,
 :is(.titlebar, .convo-head, .page-head) .icon::after,
+.market-arrow::after,
 .prompt .attach::after {
   content: "";
   position: absolute;
@@ -6370,8 +6374,9 @@ html[data-phone] .market-acts .market-get {
   place-items: center;
 }
 .market-orb {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -6379,6 +6384,7 @@ html[data-phone] .market-acts .market-get {
 .market-orb .orb {
   display: grid;
   flex: none;
+  /* The box is larger than its square, and flex centers it on both sides. */
   width: 500px;
   height: 500px;
   zoom: 0.7;
