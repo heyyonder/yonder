@@ -314,7 +314,7 @@ svg.av .floor { fill: var(--floor); }
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const mix = (h, to, t) => "#" + rgb(h).map((v) => Math.round(v + (to - v) * t).toString(16).padStart(2, "0")).join("");
   // Dark text on a light color, such as Sun or Lime, and white text on the others.
-  const inkOn = (h) => { const [r, g, b] = rgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 160 ? "#161618" : "#ffffff"; };
+  const inkOn = (h) => { const [r, g, b] = rgb(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150 ? "#161618" : "#ffffff"; };
   const eyes = (b, a) => {
     const [, , , l, r] = b;
     if (a.body === "frog") return [l, r].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.4" fill="#fff"/><circle cx="${x + 0.6}" cy="${y + 0.8}" r="2.2" fill="${K}"/><circle cx="${x + 1.3}" cy="${y}" r="0.7" fill="#fff"/>`).join("");
@@ -352,8 +352,10 @@ svg.av .floor { fill: var(--floor); }
     if (!/^#[0-9a-f]{6}$/.test(color)) return null;
     const keys = String(av.shape).split("-"), [body, hat, eye, extra] = keys, has = (k, set) => k === "no" || Object.hasOwn(set, k);
     if (keys.length === 4 && Object.hasOwn(BODIES, body) && has(hat, HATS) && has(eye, EYES) && has(extra, EXTRAS)) return { color, body, hat, eye, extra };
-    // A picture of another screen, such as a creature of Duet, keeps its color and gets the rest from its shape.
-    return { ...surprise(av.shape), color: color === "#ffffff" ? COLORS[0][1] : color };
+    // A picture of another screen, such as a creature of Duet, gets the nearest color of Dots and the rest from its
+    // shape. The saved picture stays as it is.
+    const near = (c) => { const [r, g, b] = rgb(c); return (r - x[0]) ** 2 + (g - x[1]) ** 2 + (b - x[2]) ** 2; }, x = rgb(color);
+    return { ...surprise(av.shape), color: COLORS.map(([, c]) => c).sort((p, q) => near(p) - near(q))[0] };
   };
 
   let mice = [], closed = [], approvals = [], project = { name: "All workspaces", path: "*" }, call = { phase: "idle" };
