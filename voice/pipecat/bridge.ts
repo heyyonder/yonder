@@ -95,9 +95,11 @@ async function start(call: string, dir: string, uv: string, env: Record<string, 
     if (e.type === "hangup") s.hungUp = true;
     push(s, e.type, e.text);
   };
+  // The session stays after the bot stops, so the app still gets the last sound and the hangup or the error. The end of
+  // the call, a new call or 30 s with no request removes it.
   ws.onclose = () => {
     if (session === s && !s.hungUp) push(s, "error", "The Pipecat bot stopped.");
-    close(s);
+    s.proc.kill();
   };
   s.ws = ws;
   return s;
@@ -148,7 +150,11 @@ export async function pipecatRoute(req: Request, url: URL, config: string, env: 
     if (session?.call === call) close(session);
     return Response.json({ ok: true });
   }
+  const sound = await req.arrayBuffer();
   if (session?.call !== call) {
+    // Only the first POST of a call has no sound. A late POST of sound after the end of the call started a second bot,
+    // which spoke the whole call again to no one.
+    if (sound.byteLength) return new Response("This Pipecat call has ended.", { status: 410 });
     if (!uv) return new Response("A Pipecat call needs uv on this computer: https://docs.astral.sh/uv/", { status: 500 });
     const dir = join(config, "voice", "pipecat");
     if (!prepare(dir, uv))
@@ -162,7 +168,6 @@ export async function pipecatRoute(req: Request, url: URL, config: string, env: 
     session = await start(call, dir, uv, { ...env, ...own }, join(config, "pipecat.log"));
   }
   session.usedAt = Date.now();
-  const sound = await req.arrayBuffer();
   if (sound.byteLength && session.ws?.readyState === WebSocket.OPEN) session.ws.send(sound);
   return Response.json({ ok: true });
 }
