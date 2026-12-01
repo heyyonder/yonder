@@ -135,39 +135,57 @@ How to read the columns:
 
 `bridge/bench/through-bridge.ts` starts a check bridge with the real code of Yonder, and runs one agent on each
 engine: Claude Code as today, and the two rows of `bridge/runtimes/claude-headless.ts`. The time ends when
-`/conversation`, which the app reads, has the answer. Each agent has the options of Yonder: its tools, its plugins,
-its hooks and its spoken prompt.
+`/conversation`, which the app reads, has the answer.
 
-| Engine | New agent to its answer | Second message to its answer | The turn ends after a restart of the bridge in the middle of it |
-|---|---|---|---|
-| Claude Code as today, before the fix | 4590 (4211 to 5396) | 14754 (13498 to 15041) | yes |
-| Claude Code as today, after the fix | 4162 (4103 to 6170) | 3884 (2326 to 4705) | yes |
-| `claudeprint`: one `claude -p` for each turn | 6740 (6343 to 11412) | 4678 (4611 to 4876) | yes |
-| `claudeacp`: the ACP adapter in the ACP host | 6760 (6572 to 15862) | 1568 (1282 to 1686) | yes |
+The engines are not equal here. The agent of today has each option of Yonder: its tools, its plugins, its hooks for
+the approvals and the compaction, and its spoken prompt. The two rows have only the tools of Yonder and, for
+`claudeprint`, the spoken prompt. So the rows start lighter, which helps them.
 
-**The fix.** The second message took 15 seconds, and the stages of one run tell why. The bridge still had the agent
-as running, so it typed the message into the live session. It waited 8 seconds for the words "for agents" in the
-line under the prompt box, but Claude Code wrote "← 5 agents" there, because other agents were open. The message
-then went to the queue for 1.5 seconds, until the bridge saw the end of the turn. The stop and the resume took 1.9
-seconds, and the turn 2.8. The bridge now waits for the prompt box itself (pull request 75, merged). It does this only
-with the Steer setting off, which is the default.
+| Engine | Second message after | Steer | New agent to its answer | Second message to its answer | The turn ends after a restart of the bridge in the middle of it |
+|---|---|---|---|---|---|
+| Claude Code as today | 20 s | off | 4278 (4210 to 5062) | 4825 (4541 to 4872) | yes |
+| Claude Code as today | 20 s | on | 4599 (4534 to 5263) | 4920 (4709 to 5121) | yes |
+| Claude Code as today | 3 s | on | 5022 (4391 to 5703) | 4948 (4821 to 5034) | yes |
+| Claude Code as today, before the fix | 3 s | off | 4590 (4211 to 5396) | 14754 (13498 to 15041) | yes |
+| Claude Code as today, after the fix | 3 s | off | 4162 (4103 to 6170) | 3884 (2326 to 4705) | yes |
+| `claudeprint`: one `claude -p` for each turn | 3 s | off | 6740 (6343 to 11412) | 4678 (4611 to 4876) | yes |
+| `claudeacp`: the ACP adapter in the ACP host | 3 s | off | 6760 (6572 to 15862) | 1568 (1282 to 1686) | yes |
+| `claudeacp`: the ACP adapter in the ACP host | 20 s | on | 7529 (6729 to 33766) | 1468 (1275 to 2299) | yes |
 
-### Two more checks
+A second message costs today's route 4.8 to 4.9 seconds: the bridge stops the session and starts it again. On
+`claudeacp` the process stays, and the answer comes after 1.5 seconds.
+
+Two of the ten new agents with Steer on gave no answer in 120 seconds. Nobody looked into them.
+
+**The fix.** For 8 seconds after the start of a turn, the bridge keeps an agent as running, also when its turn
+ended. A message in that time went the way of a message to a running agent: the bridge typed it into the live
+session. It waited 8 seconds for the words "for agents" in the line under the prompt box, but Claude Code wrote
+"← 5 agents" there, because other agents were open. The message then went to the queue. That is the 14.8 seconds of
+the table, and each message to an agent that really ran took the same 8 seconds and then waited for the end of the
+turn. The bridge now waits for the prompt box itself (pull request 75, merged). In a check with a turn that ran, the
+message went in 1.2 seconds, the agent got it one time, and the turn ended. All this is only with the Steer setting
+off, which is the default: with Steer on, the bridge stops the turn and types nothing.
+
+### Three more checks
 
 - **A phone can approve a tool call on a route with no screen.** A `PermissionRequest` hook in `--settings`, which
-  is how Yonder asks the phone, ran in `claude -p`, and its "allow" let the tool run.
+  is how Yonder asks the phone, ran in `claude -p`, and its "allow" let the tool run. The check was one `claude -p`,
+  not the row `claudeprint`, which does not pass that hook yet.
 - **`claude -p` finds the sign-in only with the home folder of the user.** With another `HOME` and the same config
   folder it said "Not logged in". So a check bridge for these routes cannot have a home folder of its own.
+- **The ACP adapter runs the Claude Code of the user.** Its child process was the installed `claude` 2.1.333 with
+  stream JSON on its input and its output, and with the config folder of the run. So `acp` is the route `stream`
+  with a wrapper.
 
 ## What the numbers say
 
 1. **A route with a process that stays answers a second message in 1.2 to 1.6 seconds.** `stream`, `sdk` and `acp`
-   are the same engine in three wrappers, and their numbers are the same. Today's route takes 3.9 seconds through
-   the bridge after the fix, and took 14.8 before it.
+   are the same engine in three wrappers, and their numbers are the same. Today's route takes 4.8 seconds through
+   the bridge, because each message stops the session and starts it again.
 2. **`claude -p` for each turn is not faster through the bridge.** The route alone is fast (1.8 seconds), but each
-   turn starts a new process with the MCP servers and the hooks of Yonder, and the answer came after 4.7 seconds.
-3. **A new session costs the same on each route:** 3.5 to 4.1 seconds with real settings, and 5.6 for `print`.
-   The settings of the user add about 2 seconds to each route, mostly for the MCP servers.
+   turn starts a new process with the MCP servers of the user, and the answer came after 4.7 seconds.
+3. **A new session costs about the same on each route:** 3.5 to 4.1 seconds with real settings, and 5.6 for
+   `print`. The settings of the user add about 2 seconds to each route, mostly for the MCP servers.
 4. **A background session writes its answer late.** The line of a second answer came 1.5 seconds after its time
    stamp. In a session in a hidden terminal (`pty`) it came after 0.14 seconds. The cause is not known. Yonder reads
    that file, so each answer after the first shows about 1.5 seconds late.
@@ -185,17 +203,21 @@ with the Steer setting off, which is the default.
 
 By the rule above, Yonder keeps `claude --bg`.
 
-- **`claudeacp` wins on speed and fails on one item.** It is 2.3 seconds faster on a second message, which is over
+- **`claudeacp` wins on speed and fails on one item.** It is 3.3 seconds faster on a second message, which is over
   the 1 second of the rule. But the ACP host of Yonder answers each permission request itself, so a phone cannot
   approve a tool call of an ACP agent. This is the same gap for Codex and each other ACP agent today.
-- **`claudeprint` loses on speed** through the bridge: 4.7 seconds against 3.9.
+- **`claudeprint` does not win on speed** through the bridge: 4.7 seconds against 4.8.
 - **`stream`, `sdk` and `pty` have no engine in Yonder,** so the rule cannot pass them. Each needs a process that
-  holds the session while the bridge restarts. The ACP host is that process, and `claudeacp` is the SDK inside it.
+  holds the session while the bridge restarts. The ACP host is that process, and `claudeacp` is the same engine
+  inside it.
 
-The fast part that went into today's route is the fix above: 14.8 seconds to 3.9.
+The part that went into today's route is the fix above.
 
-What would change the decision: a card on the phone for the permission request of an ACP agent. With it,
-`claudeacp` passes each item that this experiment measured. Then these are open, and none of them was measured:
+What would change the decision: a card on the phone for the permission request of an ACP agent. Then `claudeacp`
+has the speed, the restart, the config folder of a profile and the settings of the user. Two items of the rule are
+still not shown for it: the limit that its turns count on, which the adapter does not tell (the route `stream`, which
+is the same program with the same sign-in, counted on the plan), and the plugins and the hooks of Yonder itself,
+which the row does not pass yet. These are open too, and none of them was measured:
 
 - The cards of the commands (`/mcp`, `/config`) need a session with a screen. The SDK gave the status of 12 MCP
   servers in 2 ms and a list of 178 commands, so a card for those two can come from data.
@@ -211,8 +233,9 @@ What would change the decision: a card on the phone for the permission request o
 - `bridge/runtimes/claude-headless.ts`: `claudeprint` and `claudeacp`, two rows of the CLIs. An agent starts on each,
   takes a second message, and ends its turn after a restart of the bridge. Both show in the list of the CLIs.
 
-Not built: an engine for the Agent SDK with no ACP, the permission card for an ACP agent, a card of a command on
-another route, and a message into the turn of a `stream` session.
+Not built: the plugins and the hooks of Yonder in the two rows, an engine for the Agent SDK with no ACP, the
+permission card for an ACP agent, a card of a command on another route, and a message into the turn of a `stream`
+session.
 
 ## Limits of the experiment
 
@@ -220,4 +243,10 @@ another route, and a message into the turn of a `stream` session.
 - Each prompt is one word. A long answer or a long tool call was not measured.
 - The benchmark ran on one account, and the bridge runs on another one, because the bridge reads the transcripts
   of the default folder of Claude Code.
-- No run sent a message into a turn, and no run measured the cost in money.
+- The runs through the bridge came one after the other, hours apart, and not in a mixed order. The load of the
+  computer and of the model can differ between them.
+- A background session takes its environment from the service of Claude Code, not from the benchmark. Only its
+  config folder is sure to be the same as that of the other routes.
+- Each session of Claude Code has a socket for messages from other sessions. Nobody tried it as a way to send a
+  message with no stop and no terminal.
+- No run sent a message into a turn of another engine, and no run measured the cost in money.
