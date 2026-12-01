@@ -1832,6 +1832,11 @@ html[data-phone] .attach-clip svg {
   color: var(--text);
   transition: transform 0.4s var(--spring);
 }
+/* The talk view focuses the orb so that Enter starts the dictation again. A key such as right ⌥ then shows the ring of
+   :focus-visible around the orb, so the orb has no ring: it is the only button of the view, and its glow shows it. */
+.talk:focus-visible {
+  outline: none;
+}
 /* The orb and the microphone icon are in the same cell. Both are positioned, so the icon paints over the layers of the
    orb. */
 .talk > * {
@@ -4249,6 +4254,15 @@ img.avatar {
 }
 /* The address of the Claude connector, under its row in Settings, Agents, and the URL of a trigger in Settings,
    Schedules: one long word that breaks onto the next line. */
+/* The QR code of Add to Claude in Settings, MCP, for the camera of the phone. */
+.group .row.connector-qr {
+  justify-content: center;
+  padding: 16px;
+}
+.group .row.connector-qr .qr {
+  width: 180px;
+  height: 180px;
+}
 .group .row small.connector-url {
   overflow-wrap: anywhere;
   user-select: text;
@@ -6236,6 +6250,44 @@ html:not([data-phone]) .project-list {
 html[data-phone] .project-list button {
   min-height: 44px;
   font-size: 17px;
+}
+/* A panel of Claude Code (src/Panel.tsx) in the card of Move to: the title of the panel, a row for each of its lines
+   with the values at the right, the chosen row as a pill, and the keys that the panel names as buttons at the end. */
+.panel-title {
+  font-size: 17px;
+}
+.panel-list button {
+  justify-content: space-between;
+  padding-block: 6px;
+}
+.panel-list button.on {
+  background: var(--glass-pill);
+}
+.panel-list span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel-list span + span {
+  flex: none;
+  max-width: 55%;
+  color: var(--muted);
+  text-align: right;
+}
+.panel-keys {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.panel-keys button {
+  flex: 1;
+  min-height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: var(--glass-pill);
+}
+html[data-phone] .panel-keys button {
+  min-height: 44px;
 }
 .project-list .fav {
   display: flex;

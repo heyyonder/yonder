@@ -1,18 +1,21 @@
 # The wiki of Yonder
 
-What Yonder does, how each part works, and why. The rules for work on the code are in [CLAUDE.md](../../CLAUDE.md).
+The decisions and the limits of each part: why the code is as it is, and what does not work.
 
-The wiki has one file for each part. The name of the file without `.md` is the topic of the part for the
-`about_yonder` tool of the bridge.
+- The code tells what each part does. The wiki does not tell it again.
+- The [user manual](../manual/README.md) tells how to use each part.
+- The rules for work on the code are in [CLAUDE.md](../../CLAUDE.md).
 
-- [install](install.md): Install the app. The updates over the air, the versions, the checks on GitHub, the update server, the production release and the crash reports.
+Each file has the same form: where the code is, then one bullet for each decision or limit, with its reason.
+
+- [install](install.md): Install the app. The updates over the air, the versions, the update server, the production release and the crash reports.
 - [architecture](architecture.md): Architecture. Why Grok talks to the workers through the bridge, with no session
   between them.
 - [voice-agent](voice-agent.md): Voice agent (Grok). The realtime call, the voice and its volume, the other voice
-  models, and how Grok uses the tools.
+  models, the Claude and Pipecat calls, and how Grok uses the tools.
 - [bridge](bridge.md): Bridge. The MCP server that starts the workers: its tools, its port, the grants of macOS and
   two OS users on one computer.
-- [workers](workers.md): Workers. The Claude Code sessions, the agents in other CLIs, profiles, people, schedules,
+- [workers](workers.md): Workers. The Claude Code sessions, the agents in other CLIs, herdr-core, profiles, people, schedules,
   reminders, notify, triggers, secrets from 1Password and new task links.
 - [mac-app](mac-app.md): Mac app. The window, the tabs, the menu bar icon and the native parts of the Mac.
 - [talking](talking.md): Talking to Yonder. The keys, the menu bar, the notch, the wake word, voice notes,
@@ -31,3 +34,5 @@ The wiki has one file for each part. The name of the file without `.md` is the t
   Claude app.
 - [omarchy](omarchy.md): Omarchy. Yonder on Omarchy, other Linux desktops and a Linux server.
 - [windows](windows.md): Windows. Yonder on Windows 10 and 11.
+- [playground](playground.md): Playground. The whole app with made-up data and no bridge: the demo of onboarding and
+  the preview of a theme.

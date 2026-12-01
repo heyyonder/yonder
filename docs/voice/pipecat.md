@@ -1,18 +1,23 @@
 # Voice with Pipecat
 
-> [!NOTE]
-> Planned. This is not in the app yet.
-
 [Pipecat](https://github.com/pipecat-ai/pipecat) is an open-source Python
-framework for voice agents. It lets you mix the three steps of a call
-freely:
+framework for voice agents. The Pipecat call of Yonder keeps the sound on
+your computer:
 
-- **Speech to text**, such as Deepgram, Soniox or a local Whisper.
-- **The LLM**, such as Claude, GPT or any model on OpenRouter.
-- **Text to speech**, such as Cartesia, Deepgram Aura or a local Kokoro.
+- **Hear:** the speech to text of the bridge, Parakeet by default.
+- **Think:** the brain of the Claude call, with the tools of Yonder.
+- **Speak:** Kokoro, on the CPU of your computer.
+- **Turns:** Silero VAD and Smart Turn v3 find the end of each turn from
+  the sound.
 
-A Pipecat voice module would give the tools of the bridge to its LLM and
-talk to you through the phone. Pipecat adds Python to the install, so it
-comes when people need a mix that the realtime models cannot give.
+## Set it up
 
-To help build it, open an issue or a discussion first.
+1. Install [uv](https://docs.astral.sh/uv/) on the computer that runs
+   Yonder.
+2. On the phone, open Settings › Voice, and pick Pipecat in Model.
+3. Tap the call button. The first call installs Pipecat (about 200 MB),
+   and asks you to start the call again in a minute.
+
+To change the voice or the speech to text, put `PIPECAT_VOICE` or
+`PIPECAT_STT` in `~/.config/yonder/.env`. The
+[README of the setup](../../voice/pipecat/README.md) tells each value.

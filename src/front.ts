@@ -22,8 +22,9 @@ export { count };
 export let platform = "";
 // The channel of the environment in use (/front of its bridge): dev, staging or production. A bridge from before has none.
 export let channel = "";
-// False when the computer of the bridge has no Ghostty: the terminal button then shows a terminal icon.
-export let ghostty = true;
+// The name of the terminal that "Open in" uses on the computer of the bridge (the Terminal setting), or "" when only
+// the system knows it. Ghostty shows its icon, each other terminal a terminal icon.
+export let terminal = "Ghostty";
 // The words for Grok also use the word of the user for an agent, such as "bot" (`swap` in src/names.ts).
 export const forHost = (text: string) =>
   swap(platform && platform !== "darwin" ? text.replace(/\bMac\b/g, "computer").replace(/\bFinder\b/g, "the file manager") : text);
@@ -104,10 +105,12 @@ const touched = new WeakSet<EventTarget>();
 addEventListener("input", (e) => e.target && touched.add(e.target), { capture: true, passive: true });
 // A field of a page of the Settings (.page) shows a saved value, so it counts only after the user typed in it. Else the
 // saved values there, such as the theme and the word for agents, hold each update of the Mac while the Settings are
-// open, and the user sees old Settings.
+// open, and the user sees old Settings. A hidden field, such as the text area that takes Cmd+V with no field in focus
+// (`pad` in src/App.tsx), holds no text of the user: letters that the user types after that Cmd+V stay in it, and they
+// held each new screen of the Mac until the app started again.
 export const typed = () =>
   [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("textarea, input")].some(
-    (el) => (el.tagName === "TEXTAREA" || TEXT.has(el.type)) && !!el.value.trim() && (!el.closest(".page") || touched.has(el)),
+    (el) => (el.tagName === "TEXTAREA" || TEXT.has(el.type)) && !!el.value.trim() && !el.closest("[aria-hidden=true]") && (!el.closest(".page") || touched.has(el)),
   );
 // True when a new load of the page shows the same screen. The app opens the same tab and agent again (`resume` in
 // App.tsx), but not the text of a box, a dialog, a menu, the settings, the talk view or the place of a list. A
@@ -454,12 +457,13 @@ export function useFront(online: boolean, live: boolean) {
       location.reload();
     };
     const check = async () => {
-      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; ghostty?: boolean; building?: boolean; ready?: string } | undefined =
+      const front: { build: string; needs?: Needs; code?: string; css?: string; testflight?: string; config?: number; shell: boolean; platform?: string; channel?: string; terminal?: string; ghostty?: boolean; building?: boolean; ready?: string } | undefined =
         await bridgeFetch("/front").then((r) => r.json(), () => undefined);
       if (front?.platform) {
         platform = front.platform;
         channel = front.channel ?? "";
-        ghostty = front.platform === "darwin" && front.ghostty !== false;
+        // A bridge from before the setting sends only `ghostty`.
+        terminal = front.terminal ?? (front.platform === "darwin" && front.ghostty !== false ? "Ghostty" : "");
       }
       // A change of phone.json on the computer (the look, the tabs, the settings) syncs at once, not only when the app
       // comes to the front (src/phone-config.ts), so the Mac shapes the phone in seconds.

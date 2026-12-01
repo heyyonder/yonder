@@ -23,6 +23,8 @@ Each folder in more detail: [A map of the repository](docs/guide.md#a-map-of-the
 - Before a pull request, run `bun run check`, `bun run build` and
   `bun run check-bridge`. For a change to the bridge, also call one of its
   tools with `curl`.
+- A pull request for a change that you can see on a screen has a screenshot
+  or a recording in its description, before and after, for the review.
 - Do not run `bun run test` unless the user asks for it. It starts six
   real agents, and each one uses credits.
 - A check or a script for pictures starts Chrome for Testing (`CHROME` in
@@ -53,24 +55,26 @@ platform is in [docs/setup](docs/setup/README.md).
   - An approval or a picker is a card from the bottom (`Approval` and
     `Picker` in `src/Canvas.tsx`). Never make a modal dialog in the middle
     of the screen.
-- A comment, a commit message and the wiki tell what and why. They never
-  tell who asked or when, because git keeps that.
+- A comment and a commit message tell what and why, and the wiki tells
+  why. They never tell who asked or when, because git keeps that.
 - Keep the `shortcut:` comments. Each one marks a known limit.
 - Write the docs in plain, short sentences: one instruction in one
   sentence, in the active voice.
 
 ## The wiki
 
-[`docs/wiki/`](docs/wiki/index.md) tells how each part of Yonder works now,
-and why. The voice agent reads it through the `about_yonder` tool.
+[`docs/wiki/`](docs/wiki/index.md) holds the decisions and the limits of
+each part: why the code is as it is, and what does not work. The code tells
+what Yonder does, so the wiki does not tell it again.
 
-- Before you change a part, search its wiki file with `grep -n` for the
-  names that you change, and read only those sections.
-- When a change adds or changes what Yonder does, update the wiki in the
-  same commit, and the user page in `docs/` that tells it
+- Before you change a part, read its wiki file. Do not undo a decision
+  there without a reason.
+- When a change makes a decision, finds a limit or removes one, update the
+  wiki file in the same commit, with the reason.
+- Do not describe the code in the wiki. When a change adds or changes what
+  a user sees or does, update the user page in `docs/`
   ([Update the docs](CONTRIBUTING.md#update-the-docs)).
-- A new part needs a line in `docs/wiki/index.md`, because `about_yonder`
-  takes the topics from it.
+- A new part needs a line in `docs/wiki/index.md`.
 
 ## Tools for Apple and Tauri work
 

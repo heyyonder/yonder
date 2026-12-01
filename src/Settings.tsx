@@ -21,6 +21,8 @@ import { ago, CallRow, type CallLog, type ClaudeUsage, EFFORTS, Logins, MODELS, 
 import { ask as nativeAsk, message as nativeMessage } from "./ask";
 import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
+import qrcode from "qrcode-generator";
+import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { android, bridgeFetch, type Cli, type Clis, linkVia, openLink, pollTime, phone, pushOn, setPush, shell, STT, useReport } from "./bridge";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
@@ -29,6 +31,7 @@ import { GROK_VOICES, hasVoiceKey, syncAudio, VOICE_PROVIDERS, voiceProvider, ty
 import { find } from "./find";
 import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
+import { enterPlayground, leavePlayground, playground } from "./playground";
 import { ScreenSettings } from "./Looks";
 import { shown } from "./look";
 import { type Section, type Setting, yonder } from "./api";
@@ -179,7 +182,8 @@ export function OnOff({ value, onChange, label, title }: { value: boolean; onCha
 // `custom` control, from `parts`. Rows with the same `group` share one box, with the help of the last one under it. So a
 // new setting is one entry of the schema, with no new build, as the Settings of VS Code.
 function SchemaRows({ schema, section, parts = {}, onSet }: { schema: Setting[]; section: string; parts?: Record<string, ReactNode>; onSet: (key: string, value: unknown) => void }) {
-  const shown = schema.filter((s) => s.section === section && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp));
+  // A copy built from the source (channel "dev") updates from its source, so a picked build does nothing there.
+  const shown = schema.filter((s) => s.section === section && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.key === "build" && channel === "dev"));
   const boxes: Setting[][] = [];
   for (const s of shown) {
     const last = boxes.at(-1);
@@ -232,7 +236,7 @@ function SchemaControl({ s, onSet }: { s: Setting; onSet: (key: string, value: u
   const number = s.control === "number";
   const list = s.control === "list";
   return (
-    <input className="field-input" type={number ? "number" : "text"} min={s.min} max={s.max} step={s.step} aria-label={s.label} autoCorrect="off" autoCapitalize="off" spellCheck={false}
+    <input className="field-input" type={number ? "number" : "text"} min={s.min} max={s.max} step={s.step} placeholder={s.placeholder} aria-label={s.label} autoCorrect="off" autoCapitalize="off" spellCheck={false}
       value={list ? (Array.isArray(draft) ? draft.join(", ") : "") : String(draft ?? "")}
       onChange={(e) => setDraft(list ? e.target.value.split(",").map((x) => x.trim()) : e.target.value)}
       onBlur={() => set(number ? Number(draft) : list ? (draft as string[]).filter(Boolean) : draft)} />
@@ -378,7 +382,7 @@ const INDEX: Entry[] = [
   { section: "voice", name: "Pause music", words: "music media spotify pause airpods quality", mac: true },
   { section: "voice", name: "Call history", words: "calls transcripts past log history" },
   { section: "voice", name: "Voice model", row: "Model", words: "grok openai elevenlabs claude realtime provider speech key" },
-  { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet dictation dictate transcribe hear words" },
+  { section: "voice", name: "Speech to text", words: "stt soniox deepgram apple parakeet whisper mac computer dictation dictate transcribe hear words" },
   { section: "keys", get name() { return swap("New agent"); }, words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any notch", mac: true },
   { section: "keys", name: "Voice note", words: "key keys shortcut hotkey keyboard right left command option shift control tap custom record any dictate dictation type paste text field", mac: true },
   { section: "general", name: "Default profile", words: "default profile new tasks cli codex gemini cursor" },
@@ -391,15 +395,17 @@ const INDEX: Entry[] = [
   { section: "agents", name: "Permissions", agent: "claude", words: "permission mode bypass accept edits ask auto" },
   { section: "agents", name: "Yonder plugins", agent: "claude", words: "mcp plugins tools server claude code sessions" },
   { section: "agents", name: "Profiles", agent: "claude", words: "profile account work personal flags variables add" },
-  { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy" },
+  { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
   { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
   { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
+  { section: "tools", name: "Whisper", words: "whisper speech to text stt model dictation transcribe local install tool" },
   { section: "tools", name: "The Mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
   { section: "appearance", name: "Theme", words: "dark mode light night look" },
   { section: "appearance", name: "Word for an agent", words: "word name task mouse rename plural" },
   { section: "appearance", name: "Styles", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
   { section: "appearance", name: "Custom themes", words: "custom own theme screen build make ui design fork mine versions roll back rollback delete" },
   { section: "appearance", name: "Color", words: "colour accent tint primary default orange green teal blue violet pink custom" },
+  { section: "appearance", name: "Try the demo", words: "demo playground sample agents preview example tour leave" },
   { section: "appearance", name: "Context text", row: "Context tab", words: "chat font size text larger smaller bigger typeface serif mono rounded markdown" },
   { section: "superuser", name: "Voice", words: "grok liora eve ara rex speaker sound everyone", superuser: true },
   { section: "superuser", name: "Spend", words: "money cost xai credit bill price", superuser: true },
@@ -471,6 +477,31 @@ function ProfileRow({ onClick, onDefault, children }: { onClick: () => void; onD
     </ContextMenu.Root>
   );
 }
+
+// The link that opens Add custom connector in Claude with the name and the address filled in. The Claude app on the
+// iPhone takes this link but opens no form for it. With #no_universal_links, the form opens filled in. The connector
+// then shows in each Claude app of the account.
+const claudeLink = (url: string) =>
+  `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Yonder&connectorUrl=${encodeURIComponent(url)}#no_universal_links`;
+function qrImage(text: string) {
+  const q = qrcode(0, "M");
+  q.addData(text);
+  q.make();
+  return q.createDataURL(1, 0);
+}
+// The MCP page lets a person connect a Claude app to this computer, so it asks for Face ID on the phone, Touch ID or the
+// password on the Mac. A no keeps the page closed.
+// shortcut: an app with no check (Linux, Windows, an older app) and a phone with no passcode open the page with none.
+// Add Windows Hello or polkit when those apps get a check of the owner.
+// macOS puts the reason after "Yonder is trying to", so it starts in lower case. The passcode of the phone is the
+// fallback, also when Face ID is locked after wrong tries.
+const ownerYes = (reason: string) =>
+  phone
+    ? checkStatus().then(
+        (s) => s.errorCode === "passcodeNotSet" || authenticate(reason[0].toUpperCase() + reason.slice(1), { allowDeviceCredential: true }).then(() => true, () => false),
+        () => true,
+      )
+    : invoke<boolean>("owner_check", { reason }).catch(() => true);
 
 export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mode, setMode, claudeMcp, setClaudeMcp, clis, setClis, setProfile, onCheckClis, claude, grok, online, update, onRefresh, onCalls, onOpenAgent, onPair, account, start = "", onClose }: { theme: string; setTheme: (t: string) => void; keys: Keys; setKeys: (keys: Keys) => void; ranges: { models: string[]; efforts: string[]; defaultModel: string }; setRanges: (ranges: { models?: string[]; efforts?: string[]; defaultModel?: string }) => void; mode: string; setMode: (mode: string) => void; claudeMcp: boolean; setClaudeMcp: (on: boolean) => void; clis: Clis; setClis: (change: Record<string, unknown>) => Promise<unknown>; setProfile: (body: object) => Promise<string>; onCheckClis: () => Promise<unknown>; claude: ClaudeUsage; grok: { spend: string; minutes: number; tokens?: number }; online: boolean; update: Update; onRefresh: () => Promise<unknown>; onCalls: () => void; onOpenAgent: (id: string) => void; onPair: () => void; account: { account?: Account; keys?: string[]; onSignIn: (mode: "signup" | "login") => void; onSignOut: () => void; onDelete: () => void }; start?: string; onClose: () => void }) {
   const [pairing, setPairing] = useState<Pairing>();
@@ -887,7 +918,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     setTools((list) => list.map((x) => (x.id === t.id ? { ...x, busy: true, error: undefined } : x)));
     await yonder.tools.install(t.id).then(setTools, loadTools);
   };
-  // Add an agent: any agent of the ACP registry (bridge/registry.ts). The bridge downloads it and runs it, so the user
+  // Add an agent: any agent of the ACP registry (bridge/runtimes/acp/registry.ts). The bridge downloads it and runs it, so the user
   // confirms first, and its row shows at once.
   const [registry, setRegistry] = useState<{ id: string; name: string; description: string; added: boolean }[]>([]);
   const [joining, setJoining] = useState<string[]>([]);
@@ -1019,7 +1050,30 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   const loadConnector = () =>
     yonder.tool<{ url: string; code: string; connected: string[] }>("connect_claude", {}, 0)
       .then(setConnector, (e) => setConnector((c) => ({ url: c?.url ?? "", connected: c?.connected ?? [], error: (e as Error).message })));
-  useEffect(() => void (section === "mcp" && loadConnector()), [section]);
+  // The page asks for the owner each time that it opens, and makes a code only after a yes.
+  const [mcpOpen, setMcpOpen] = useState<boolean>();
+  const mcpAsk = useRef(0); // A yes that comes after the user left the page opens nothing.
+  const openMcp = () => {
+    const ask = ++mcpAsk.current;
+    setMcpOpen(undefined);
+    void ownerYes("show the Claude connector").then((yes) => {
+      if (ask !== mcpAsk.current) return;
+      setMcpOpen(yes);
+      if (yes) void loadConnector();
+    });
+  };
+  useEffect(() => {
+    if (section === "mcp") return openMcp();
+    mcpAsk.current++;
+    setMcpOpen(undefined);
+    setConnector(undefined);
+  }, [section]);
+  const qr = connector?.url && !phone ? qrImage(claudeLink(connector.url)) : "";
+  // The browser opens Claude with the form filled in, and the bridge makes a new code for the page of Claude.
+  const addToClaude = () => {
+    openLink(claudeLink(connector!.url));
+    void loadConnector();
+  };
   // The address goes to the clipboard at once, in the tap, and the bridge makes a new code.
   const copyConnector = (text: string) => {
     setCopiedAddress(true);
@@ -1614,11 +1668,16 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           <SchedulePage key={schedule} start={schedule === "new" || schedule === "new-trigger" ? undefined : schedule} trigger={schedule === "new-trigger"} list={schedules} onSaved={reloadSchedules} onOpenAgent={onOpenAgent} onClose={() => setSchedule("")} />
         )}
 
-        {/* MCP: the Claude app on the phone, the web or the desktop, with the plugins of Yonder. The page makes a code when it
-            opens, and Copy makes a new one. The rows have a page of their own, because they are hard to find in Agents. */}
+        {/* MCP: the Claude app on the phone, the web or the desktop, with the plugins of Yonder. The page asks for the owner
+            and makes a code when it opens, and Add to Claude and Copy make a new one. The rows have a page of their own,
+            because they are hard to find in Agents. */}
         {section === "mcp" && <div className="settings-panel">
         <div className="group">
-          {connector?.error && !connector.url ? (
+          {mcpOpen === false ? (
+            <button className="row act" onClick={openMcp}>
+              <span>Unlock with {phone ? lockName : "Touch ID"}</span>
+            </button>
+          ) : !mcpOpen ? null : connector?.error && !connector.url ? (
             <div className="row">
               <span>
                 Connector
@@ -1627,6 +1686,16 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             </div>
           ) : (
             <>
+              <button className="row act" disabled={!connector?.url} onClick={addToClaude}>
+                <span>Add to Claude</span>
+              </button>
+              {qr && (
+                <div className="row connector-qr">
+                  <div className="qr">
+                    <img src={qr} alt="Add to Claude on the phone" />
+                  </div>
+                </div>
+              )}
               <div className="row">
                 <span>
                   Address
@@ -1649,7 +1718,11 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             </>
           )}
         </div>
-        <p className="page-note">In Claude, open Customize, Connectors, Add custom connector, paste the address, and type the code.</p>
+        {mcpOpen && (
+          <p className="page-note">
+            {phone ? "Tap Add to Claude." : "Click Add to Claude, or scan the QR code with the phone."} In Claude, tap Add, then type the code.
+          </p>
+        )}
         </div>}
         {section === "tools" && <div className="settings-panel">
         <div className="group">
@@ -1724,6 +1797,13 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
               </label>
             </div>
           </div>
+        </div>
+        {/* The whole app with sample agents, to see a look on each state (src/playground/). */}
+        <div className="group">
+          <button className="row nav" onClick={playground ? leavePlayground : () => enterPlayground()}>
+            <span>{playground ? "Leave the demo" : "Try the demo"}</span>
+            <Icon name="forward" size={16} />
+          </button>
         </div>
           <ScreenSettings onPreview={onClose} />
           {(["chat"] as Part[]).map((part) => (
@@ -1865,8 +1945,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           </>
         )}
         {/* The realtime voice model of the calls: only the providers whose key is in the .env of the computer (`keys` of
-            /token?check). The next call uses it. Four choices do not fit beside a name, so the control has the full
-            width of its group. */}
+            /token?check). The next call uses it. The choices do not fit beside a name, so the control has the full
+            width of its group. Pipecat is on offer when the computer has uv. */}
         <h2 className="page-section">Model</h2>
         <div className="group">
           {(Object.keys(VOICE_PROVIDERS) as VoiceProvider[]).some(hasVoiceKey) ? (
@@ -1885,20 +1965,24 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         </div>
         <p className="page-note">Add the key of a provider to ~/.config/yonder/.env to talk with it.</p>
         {/* The speech to text of the dictation and of the Claude call: the speech model of Apple, Parakeet on a Mac that
-            has its helper, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the three
-            Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice. */}
+            has its helper, whisper.cpp, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the
+            three Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice.
+            On the phone, the empty choice is the recognizer of the phone, and each other choice sends the sound to the
+            computer. "mac" is only for the phone: on the Mac, which gets it through phone.json, it shows as Apple. */}
         <h2 className="page-section">Speech to text</h2>
         <div className="group">
           <div className="row">
             <span>Model</span>
             <Dropdown
-              value={sttModel || "apple"}
+              value={!sttModel || (sttModel === "mac" && !phone) ? "apple" : sttModel}
               onChange={(m) => chooseStt(m === "apple" ? "" : m)}
-              options={Object.entries(STT).filter(([value]) => !value || hasVoiceKey(value.split("-")[0])).map(([value, label]) => ({ value: value || "apple", label }))}
+              options={Object.entries(STT)
+                .filter(([value]) => !value || ((phone || value !== "mac") && hasVoiceKey(value.split("-")[0])))
+                .map(([value, label]) => ({ value: value || "apple", label: !value && phone ? "On the phone" : label }))}
             />
           </div>
         </div>
-        <p className="page-note">For dictation and Claude calls.</p>
+        <p className="page-note">{phone ? "For dictation and Claude calls. Each model but On the phone runs on the computer." : "For dictation and Claude calls."}</p>
         {/* Walkie-talkie and its own speech model (bridge/settings/voice.json). */}
         <SchemaRows schema={schema} section="voice" onSet={setOne} />
         <div className="group">
