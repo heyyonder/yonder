@@ -15,7 +15,7 @@ The layout of the Settings: the sections, the words, and the place of each row. 
   both gets longer with each feature.
 - **The settings of one thing are on the page of that thing.** The Advisor is a setting of Claude Code, so it is on
   the page of Claude Code: the rows of the schema with `"store": "claude"`. A plugin, a theme or a runtime that brings
-  its own settings shows them on its own page, never in General (issue #93).
+  its own settings shows them on its own page, never in General or Voice.
 - **A row is in the section of its topic.** Default profile is in Runtimes, Pair a phone is in Environments, and
   1Password and the Mods are in Plugins. General keeps what has no other section: how a message reaches an agent,
   this phone, the updates, the config file and Feedback. Before, each new row with no clear place went to General.
@@ -24,6 +24,41 @@ The layout of the Settings: the sections, the words, and the place of each row. 
 - **Usage opens from Runtimes, and Feedback from General.** Usage is the limit of the plan of a runtime. It is no
   number of the Yonder account. Feedback needs no account, and its row in Account showed only after a sign-in.
 - **Super user opens from Voice.** Most of its rows are the voice and the cost of the calls.
+
+## The settings of a plugin
+
+The code: `bridge/plugin-settings.ts`, `bridge/tools.ts`. The format: `plugins/README.md#settings`.
+
+- **A plugin declares its rows in `settings.json` of its folder, in the form of `bridge/settings/`.** So `SchemaRows`
+  draws them with no new control, and a person who knows the rows of the user knows the rows of a plugin.
+- **Not `userConfig` of Claude Code.** Only the parts that Claude Code starts can read it, and its values are in the
+  settings of Claude Code. The program of a voice plugin cannot read it, and a user with only Codex has no Claude Code.
+- **The values are in `config.json` under `plugins.<id>`, not in the folder of the plugin.** An update replaces that
+  folder, and a folder that is a git checkout stays clean. The export of the setup takes them with `config.json`.
+- **The program reads a value from its environment, as `<ID>_<KEY>`.** This was the contract before the rows: the
+  bridge gave each line of `.env` with the prefix of the plugin. So a plugin reads a row with no new code, and the
+  place of the values stays a matter of the bridge.
+- **The order for one row is the value of the Settings, then the line of `.env`, then the default.** So a line that
+  a person wrote before the rows still applies, and the bridge moves no value.
+- **A row of a plugin is data, never a command.** The bridge takes only the known fields of a row, and gives it the
+  store `plugin` and the section `plugin:<id>`. So a row cannot write another key of `config.json`, a setting of Claude
+  Code or a key binding, cannot name its variable, and cannot use a part of the app as its control. The variables of
+  the bridge (`YONDER_BRIDGE`, `YONDER_TOKEN`) come last in the environment.
+- **Nothing of a plugin goes to the account.** The sync takes only the rows of the stores `config` and `phone`, and
+  the rows of a plugin are no part of that schema. A secret is a line of `.env`, which never syncs, and the Settings
+  get only that it is set.
+- **A value that does not fit its row does not count.** The bridge checks it at the save and again at each read,
+  because a person or an import can write `config.json`.
+- **The page of a plugin is a page over Plugins, as the page of a runtime.** Its section `plugin:<id>` is no section
+  of the list, so an older screen shows nothing of it.
+- **Update keeps the folder before it one time, in `plugins-old/`.** A person can change a file of a plugin, such as
+  `bot.py` of Pipecat. Update shows only for a plugin whose whole folder came from the install of Yonder, and not for
+  a git checkout.
+- **Remove deletes only the folder in the plugins of Yonder, its values and its secrets.** It never deletes a CLI, a
+  model file or the folder of The Mind. The Mind has no Remove, because no install gets its skills again.
+- Limit: only a program that the bridge starts gets the values. A skill, a hook or an MCP server of a plugin runs
+  inside an agent, and cannot read a row yet.
+- Limit: the Settings cannot clear a secret. A new value replaces it, and Remove deletes it.
 
 ## The words
 

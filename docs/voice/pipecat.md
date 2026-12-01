@@ -24,8 +24,10 @@ when you want it. Its code is in
    gives better answers. Sonnet is the default.
 4. Tap the call button.
 
-To change the voice or the speech to text, put `PIPECAT_VOICE` or
-`PIPECAT_STT` in `~/.config/yonder/.env`. The
+To change the voice or the speech to text, open Settings › Plugins ›
+Pipecat. A Pipecat from before the page has no rows: tap Update there.
+The lines `PIPECAT_VOICE` and `PIPECAT_STT` of `~/.config/yonder/.env`
+still work. The
 [README of the plugin](https://github.com/heyyonder/pipecat-yonder#settings)
 tells each value.
 

@@ -219,6 +219,12 @@ function SchemaControl({ s, onSet }: { s: Setting; onSet: (key: string, value: u
   const set = (v: unknown) => onSet(s.key, v);
   const options = s.options ?? [];
   if (s.control === "toggle") return <OnOff value={!!value} onChange={set} label={s.label} />;
+  // A secret of a plugin, such as an API key: the bridge gives only that it is set, and a new value replaces it.
+  if (s.control === "secret")
+    return (
+      <input className="field-input" type="password" placeholder={value ? "Set" : s.placeholder} aria-label={s.label} autoComplete="off"
+        value={typeof draft === "string" ? draft : ""} onChange={(e) => setDraft(e.target.value)} onBlur={() => typeof draft === "string" && draft && draft !== value && set(draft)} />
+    );
   if (s.control === "dropdown") return <Dropdown value={String(value ?? "")} onChange={set} options={options} />;
   if (s.control === "segmented")
     return (
@@ -654,6 +660,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   const open = (id: string, row = "", cli = "") => {
     setSection(id);
     setAgent(cli);
+    setPlugin(id === "tools" ? cli : "");
     setEditing("");
     setQuery("");
     requestAnimationFrame(() => {
@@ -879,7 +886,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // The CLIs other than Claude Code are rows of the Agents section too, so that "codex" finds them.
   const index: Entry[] = [
     ...INDEX.map((e) => (e.section === "usage" ? { ...e, name: `${claude.plan?.name ?? "Claude Code"} usage`, row: claude.plan?.name ?? "Claude Code" } : e)),
-    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone", agent: s.store === "claude" ? "claude" : undefined })),
+    // A row of a plugin is on the page of the plugin, in Plugins (the section "tools").
+    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.store === "plugin" ? "tools" : s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone", agent: s.store === "claude" ? "claude" : s.store === "plugin" ? s.section.slice(7) : undefined })),
     ...clis.clis.filter((c) => c.id !== "claude").map((c) => ({ section: "agents", name: c.name, row: "", agent: c.base ?? c.id, words: "cli install update sign in model effort permissions profile" }))];
   // The name of the section is a word of each of its settings too, so that "voice" finds the rows of Voice.
   const results = find(query, index.map((e) => ({ ...e, words: `${e.words} ${nameOf(e.section)}` })).filter((e) => sections.some((s) => s.id === e.section) && !(e.mac && phone) && !(e.phone && !phone) && !(e.superuser && !superuser)));
@@ -918,12 +926,32 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   };
   // The Tools section (bridge/tools.ts): the tools on the computer of the bridge. Install runs only after a tap and a
   // yes, and the row shows "Installing…" at once.
-  type Tool = { id: string; name: string; about: string; url: string; path?: string; skill: boolean; busy: boolean; error?: string };
+  // `plugin`: the tool has a folder in the plugins of Yonder, so it has a page with its own rows (bridge/plugin-settings.ts).
+  type Tool = { id: string; name: string; about: string; url: string; path?: string; skill: boolean; busy: boolean; error?: string; plugin?: { version?: string; voice: boolean; skills: number; update: boolean; remove: boolean } };
   const [tools, setTools] = useState<Tool[]>([]);
   const loadTools = () => yonder.tools.list().then(setTools, () => {});
+  // The plugin whose page is open over the Plugins section: its ID, or "".
+  const [plugin, setPlugin] = useState("");
+  const openTool = tools.find((t) => t.id === plugin);
+  const pluginEdge = useSwipeBack(() => setPlugin(""));
   useEffect(() => {
     if (section === "tools") void loadTools();
+    else setPlugin("");
   }, [section]);
+  // The rows of a plugin come with its folder, so the schema loads again for its page.
+  useEffect(() => void (plugin && loadSchema()), [plugin, openTool?.plugin?.version]);
+  const updatePlugin = (t: Tool) => {
+    setTools((list) => list.map((x) => (x.id === t.id ? { ...x, busy: true, error: undefined } : x)));
+    void yonder.tools.update(t.id).then(setTools, loadTools);
+  };
+  const removePlugin = async (t: Tool) => {
+    const title = `Remove ${t.name}?`;
+    const text = `Yonder deletes the plugin and its settings on ${phone ? "your computer" : "this computer"}.`;
+    if (!(await nativeAsk(text, { title, kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" }).catch(() => confirm(`${title}\n\n${text}`)))) return;
+    setPlugin("");
+    await yonder.tools.remove(t.id).then(setTools, loadTools);
+    void loadSchema();
+  };
   const installing = section === "tools" && tools.some((t) => t.busy);
   useEffect(() => {
     if (!installing) return;
@@ -1781,7 +1809,15 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         </div>}
         {section === "tools" && <div className="settings-panel">
         <div className="group">
-          {tools.map((t) => (
+          {tools.map((t) => t.plugin && t.path && t.skill && !t.busy ? (
+            <button key={t.id} className="row nav" onClick={() => setPlugin(t.id)}>
+              <span>
+                {t.name}
+                <small>{t.error ?? t.about}</small>
+              </span>
+              <Icon name="forward" size={16} />
+            </button>
+          ) : (
             <div key={t.id} className="row">
               <span>
                 {t.name}
@@ -1795,6 +1831,44 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
         <p className="page-note">{swap("Plugins let agents do more on")} {phone ? "your computer" : "this computer"}.</p>
         <SchemaRows schema={schema} section="tools" parts={parts} onSet={setOne} />
         </div>}
+        {/* The page of one plugin, over the Plugins section: its version with Update, its own rows (settings.json in the
+            folder of the plugin) and Remove. */}
+        {section === "tools" && openTool && (
+          <div className="page">
+            <div ref={pluginEdge} className="page-body">
+              <div className="page-head">
+                <button className="icon page-back" data-native="plugin-back" data-icon="back" data-glyph="22" onClick={() => setPlugin("")} title={nameOf("tools")} aria-label={`Back to ${nameOf("tools")}`}>
+                  <Icon name="back" />
+                </button>
+                <h1 className="page-title">{openTool.name}</h1>
+              </div>
+              <div className="settings-panel">
+                <div className="group">
+                  <div className="row">
+                    <span>
+                      Version
+                      {openTool.error && <small>{openTool.error}</small>}
+                    </span>
+                    <span className="value">{openTool.busy ? "Updating…" : (openTool.plugin?.version ?? "")}</span>
+                    {openTool.plugin?.update && !openTool.busy && <button onClick={() => updatePlugin(openTool)}>Update</button>}
+                  </div>
+                </div>
+                <p className="page-note">
+                  {openTool.about}
+                  {openTool.url && <> <a href={openTool.url} onClick={(e) => (e.preventDefault(), openLink(openTool.url))}>{openTool.url.replace(/^https:\/\//, "")}</a></>}
+                </p>
+                <SchemaRows schema={schema} section={`plugin:${openTool.id}`} onSet={setOne} />
+                {openTool.plugin?.remove && !openTool.busy && (
+                  <div className="group">
+                    <button className="row act danger" onClick={() => removePlugin(openTool)}>
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* The theme and the color. They have a tab of their own, so General stays short. */}
         {/* Below them, the font and the size of the Markdown in the chat and of the points of the summary. */}
