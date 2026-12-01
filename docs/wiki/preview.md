@@ -369,7 +369,7 @@ Claude can then use the tools of Yonder, such as `start_worker` and
     external link filled in the form.
   - The link ends in `#no_universal_links`. The Claude app on the iPhone
     takes this link (the `apple-app-site-association` of claude.ai), but
-    it opens no form for it. The ending keeps the link in the browser.
+    it opens no form for it. With the ending, the form opens filled in.
   - The other way still works: Copy the address, and in Claude open
     Customize, Connectors, Add, Add custom connector, and paste it. Or
     say "connect Claude" to Yonder.
@@ -390,13 +390,14 @@ Claude can then use the tools of Yonder, such as `start_worker` and
     and shows no address before a yes. A no shows only Unlock. The page
     lets a person connect a Claude app to the computer, so a person who
     picks up the open app must not get a code from it. An app with no
-    check (Linux, Windows, an older app) opens the page with none.
+    check (Linux, Windows, an older app) and a phone with no passcode
+    open the page with none.
     The `connect_claude` tool has no such check, because the voice agent
     and the agents use it. `connect_claude` with `code: false` gives the address with no
   code, for a voice agent.
   - The section has its own place, so the user finds the address and
-    the code without the voice agent, and the address shows at once,
-    with no tap first.
+    the code without the voice agent. The address shows after the yes
+    of Face ID or Touch ID, with no other tap.
   - The bridge gives the list of the sections, and the screen draws their
     pages. A phone can still run a screen from before a new section (it
     loads a new screen only when the user does not see it), and then

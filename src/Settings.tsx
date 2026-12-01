@@ -22,7 +22,7 @@ import { ask as nativeAsk, message as nativeMessage } from "./ask";
 import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
 import qrcode from "qrcode-generator";
-import { authenticate } from "@tauri-apps/plugin-biometric";
+import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { android, bridgeFetch, type Cli, type Clis, linkVia, openLink, pollTime, phone, pushOn, setPush, shell, STT, useReport } from "./bridge";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
@@ -475,8 +475,8 @@ function ProfileRow({ onClick, onDefault, children }: { onClick: () => void; onD
 }
 
 // The link that opens Add custom connector in Claude with the name and the address filled in. The Claude app on the
-// phone takes claude.ai links but opens no form for this one, so #no_universal_links keeps the link in the browser.
-// The connector then shows in each Claude app of the account.
+// iPhone takes this link but opens no form for it. With #no_universal_links, the form opens filled in. The connector
+// then shows in each Claude app of the account.
 const claudeLink = (url: string) =>
   `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Yonder&connectorUrl=${encodeURIComponent(url)}#no_universal_links`;
 function qrImage(text: string) {
@@ -487,12 +487,16 @@ function qrImage(text: string) {
 }
 // The MCP page lets a person connect a Claude app to this computer, so it asks for Face ID on the phone, Touch ID or the
 // password on the Mac. A no keeps the page closed.
-// shortcut: an app with no check (Linux, Windows, an older app) opens the page with none. Add Windows Hello or polkit
-// when those apps get a check of the owner.
-// macOS puts the reason after "Yonder is trying to", so it starts in lower case. The passcode of the phone is the fallback.
+// shortcut: an app with no check (Linux, Windows, an older app) and a phone with no passcode open the page with none.
+// Add Windows Hello or polkit when those apps get a check of the owner.
+// macOS puts the reason after "Yonder is trying to", so it starts in lower case. The passcode of the phone is the
+// fallback, also when Face ID is locked after wrong tries.
 const ownerYes = (reason: string) =>
   phone
-    ? lockAvailable().then((can) => !can || authenticate(reason[0].toUpperCase() + reason.slice(1), { allowDeviceCredential: true }).then(() => true, () => false))
+    ? checkStatus().then(
+        (s) => s.errorCode === "passcodeNotSet" || authenticate(reason[0].toUpperCase() + reason.slice(1), { allowDeviceCredential: true }).then(() => true, () => false),
+        () => true,
+      )
     : invoke<boolean>("owner_check", { reason }).catch(() => true);
 
 export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mode, setMode, claudeMcp, setClaudeMcp, clis, setClis, setProfile, onCheckClis, claude, grok, online, update, onRefresh, onCalls, onOpenAgent, onPair, account, start = "", onClose }: { theme: string; setTheme: (t: string) => void; keys: Keys; setKeys: (keys: Keys) => void; ranges: { models: string[]; efforts: string[]; defaultModel: string }; setRanges: (ranges: { models?: string[]; efforts?: string[]; defaultModel?: string }) => void; mode: string; setMode: (mode: string) => void; claudeMcp: boolean; setClaudeMcp: (on: boolean) => void; clis: Clis; setClis: (change: Record<string, unknown>) => Promise<unknown>; setProfile: (body: object) => Promise<string>; onCheckClis: () => Promise<unknown>; claude: ClaudeUsage; grok: { spend: string; minutes: number; tokens?: number }; online: boolean; update: Update; onRefresh: () => Promise<unknown>; onCalls: () => void; onOpenAgent: (id: string) => void; onPair: () => void; account: { account?: Account; keys?: string[]; onSignIn: (mode: "signup" | "login") => void; onSignOut: () => void; onDelete: () => void }; start?: string; onClose: () => void }) {
