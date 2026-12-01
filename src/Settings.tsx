@@ -28,7 +28,7 @@ import { EVENTS, fileFor, packFor } from "./sounds";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
 import { menus } from "./chrome";
-import { brainModel, GROK_VOICES, hasVoiceKey, isVoicePlugin, providerName, syncAudio, voiceProvider, voiceProviders, type VoiceProvider } from "./voice";
+import { brainModel, GROK_VOICES, hasVoiceKey, providerName, syncAudio, voiceProvider, voiceProviders, type VoiceProvider } from "./voice";
 import { find } from "./find";
 import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
@@ -253,6 +253,12 @@ function SchemaControl({ s, onSet }: { s: Setting; onSet: (key: string, value: u
   const set = (v: unknown) => onSet(s.key, v);
   const options = s.options ?? [];
   if (s.control === "toggle") return <OnOff value={!!value} onChange={set} label={s.label} />;
+  // A secret of a plugin, such as an API key: the bridge gives only that it is set, and a new value replaces it.
+  if (s.control === "secret")
+    return (
+      <input className="field-input" type="password" placeholder={value ? "Set" : s.placeholder} aria-label={s.label} autoComplete="off"
+        value={typeof draft === "string" ? draft : ""} onChange={(e) => setDraft(e.target.value)} onBlur={() => typeof draft === "string" && draft && draft !== value && set(draft)} />
+    );
   if (s.control === "dropdown") return <Dropdown value={String(value ?? "")} onChange={set} options={options} />;
   if (s.control === "segmented")
     return (
@@ -406,7 +412,8 @@ const place = (all: Setting[]) => all.map((s) => (MOVED[s.key] ? { ...s, section
 // The settings that the search finds (src/find.ts). `words` are other words for the setting, so that "dark mode" finds
 // Theme. `row` is the text of the row or the heading that the section scrolls to, when it is not the name. An empty
 // `row` opens the section at the top. `mac` and `phone` give the rows that show on one device only. `superuser` gives the
-// rows that show only to a super user of yonder.so. `agent` opens the page of that CLI in the Agents section.
+// rows that show only to a super user of yonder.so. `agent` opens the page of that CLI in the Agents section, or of
+// that plugin in the Plugins section.
 type Entry = { section: string; name: string; words: string; row?: string; agent?: string; mac?: boolean; phone?: boolean; superuser?: boolean };
 const INDEX: Entry[] = [
   { section: "environment", name: "Pair a computer", words: "pair add switch unpair mac computer server linux ssh connect environment relay room", phone: true },
@@ -414,7 +421,7 @@ const INDEX: Entry[] = [
   { section: "general", name: "Version", words: "update upgrade check build new commits rebuild source" },
   { section: "environment", name: "Pair a phone", words: "pair qr code iphone android connect", mac: true },
   { section: "general", name: lockName, words: "lock unlock face id touch id fingerprint passcode privacy secure ask again grace minutes", phone: true },
-  { section: "tools", name: "1Password", words: "password secret login key token vault service account approve agents", phone: true },
+  { section: "tools", name: "1Password", row: "Vault", agent: "op", words: "password secret login key token vault service account approve agents cli install" },
   { section: "account", name: "Backup file", words: "backup export import restore save config setup keys move new computer file" },
   { section: "general", name: "Config file", row: "Config file", words: "config json file open edit settings workspaces agents" },
   { section: "schedules", name: "New schedule", words: "schedule recurring repeat every hours daily weekdays cron timer routine automatic run profile" },
@@ -439,10 +446,10 @@ const INDEX: Entry[] = [
   { section: "marketplace", name: "Themes", words: "marketplace store gallery install download get more new theme style look screen official community sound sounds pack" },
   { section: "sounds", name: "Sounds", row: "", words: "sound sounds audio chime whoosh drip ding beep mute silent quiet off done finished new agent voice note call needs you pack" },
   { section: "mcp", name: "Claude app", row: "Address", words: "mcp connector custom url address code pin verification claude ai web desktop phone plugins tools copy add qr scan lock touch id face id" },
-  { section: "tools", name: "Browser Harness", words: "browser chrome harness tab click install plugin tool skill" },
-  { section: "tools", name: "Kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
-  { section: "tools", name: "Whisper", words: "whisper speech to text stt model dictation transcribe local install tool" },
-  { section: "tools", name: "The Mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
+  { section: "tools", name: "Browser Harness", row: "", agent: "browser-harness", words: "browser chrome harness tab click install plugin tool skill" },
+  { section: "tools", name: "Kokoro", row: "", agent: "kokoro", words: "kokoro text to speech tts voice speak read aloud free install plugin tool skill" },
+  { section: "tools", name: "Whisper", row: "", agent: "whisper", words: "whisper speech to text stt model dictation transcribe local install tool" },
+  { section: "tools", name: "The Mind", row: "", agent: "the-mind", words: "mind second brain notes wiki log todo to-do tasks knowledge install plugin tool" },
   { section: "appearance", name: "Mode", words: "dark mode light night look theme" },
   { section: "appearance", name: "Word for an agent", words: "word name task mouse rename plural" },
   { section: "appearance", name: "Themes", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
@@ -683,7 +690,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // Open a section, or the page of a CLI in it, and scroll to one row or heading of it, which flashes once.
   const open = (id: string, row = "", cli = "") => {
     setSection(id);
-    setAgent(cli);
+    setAgent(id === "tools" ? "" : cli);
+    setPlugin(id === "tools" ? cli : "");
     setEditing("");
     setQuery("");
     requestAnimationFrame(() => {
@@ -909,7 +917,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   // The CLIs other than Claude Code are rows of the Agents section too, so that "codex" finds them.
   const index: Entry[] = [
     ...INDEX.map((e) => (e.section === "usage" ? { ...e, name: `${claude.plan?.name ?? "Claude Code"} usage`, row: claude.plan?.name ?? "Claude Code" } : e)),
-    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone", agent: s.store === "claude" ? "claude" : undefined })),
+    // A row that a plugin declares (the store "plugin", the section "plugin:<id>") is on the page of the plugin.
+    ...schema.filter((s) => s.control !== "custom").map((s) => ({ section: s.store === "plugin" ? "tools" : s.section, name: s.label, words: s.words ?? "", mac: s.only === "mac", phone: s.only === "phone", agent: s.store === "claude" ? "claude" : s.store === "plugin" ? s.section.slice(7) : undefined })),
     ...clis.clis.filter((c) => c.id !== "claude").map((c) => ({ section: "agents", name: c.name, row: "", agent: c.base ?? c.id, words: "cli install update sign in model effort permissions profile" }))];
   // The name of the section is a word of each of its settings too, so that "voice" finds the rows of Voice.
   const results = find(query, index.map((e) => ({ ...e, words: `${e.words} ${nameOf(e.section)}` })).filter((e) => sections.some((s) => s.id === e.section) && !(e.mac && phone) && !(e.phone && !phone) && !(e.superuser && !superuser)));
@@ -948,9 +957,27 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
   };
   // The Tools section (bridge/tools.ts): the tools on the computer of the bridge. Install runs only after a tap and a
   // yes, and the row shows "Installing…" at once.
-  type Tool = { id: string; name: string; about: string; url: string; path?: string; skill: boolean; busy: boolean; error?: string };
+  // `folder`: the tool has a folder in the plugins of Yonder, which can declare rows of its own (bridge/plugin-settings.ts).
+  type Tool = { id: string; name: string; about: string; url: string; path?: string; skill: boolean; busy: boolean; error?: string; folder?: { version?: string; voice: boolean; skills: number; update: boolean; remove: boolean } };
   const [tools, setTools] = useState<Tool[]>([]);
+  // The plugin whose page is open over the Plugins section: its ID, or "".
+  const [plugin, setPlugin] = useState("");
+  const tool = tools.find((t) => t.id === plugin);
+  const pluginEdge = useSwipeBack(() => setPlugin(""));
   const loadTools = () => yonder.tools.list().then(setTools, () => {});
+  // The rows of a plugin come with its folder, so the schema loads again for its page, and after an install or an update.
+  useEffect(() => void (plugin && loadSchema()), [plugin, tool?.folder?.version]);
+  const updatePlugin = (t: Tool) => {
+    setTools((list) => list.map((x) => (x.id === t.id ? { ...x, busy: true, error: undefined } : x)));
+    void yonder.tools.update(t.id).then(setTools, loadTools);
+  };
+  const removePlugin = async (t: Tool) => {
+    const title = `Remove ${t.name}?`;
+    const text = `Yonder deletes the plugin and its settings on ${phone ? "your computer" : "this computer"}.`;
+    if (!(await nativeAsk(text, { title, kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" }).catch(() => confirm(`${title}\n\n${text}`)))) return;
+    await yonder.tools.remove(t.id).then(setTools, loadTools);
+    void loadSchema();
+  };
   useEffect(() => {
     if (section === "tools") void loadTools();
   }, [section]);
@@ -1820,22 +1847,74 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           </p>
         )}
         </div>}
+        {/* Plugins: a row opens the page of its plugin. The rows of all the plugins, such as the Mods, are under the list. */}
         {section === "tools" && <div className="settings-panel">
         <div className="group">
           {tools.map((t) => (
-            <div key={t.id} className="row">
+            <button key={t.id} className="row nav" onClick={() => setPlugin(t.id)}>
               <span>
                 {t.name}
-                <small>{t.busy ? "Installing…" : t.error ?? (t.path && !t.skill ? "No skill" : t.about)}</small>
-                {t.url && <small><a href={t.url} onClick={(e) => (e.preventDefault(), openLink(t.url))}>{t.url.replace(/^https:\/\//, "")}</a></small>}
+                <small>{t.busy ? "Installing…" : t.error ?? t.about}</small>
               </span>
-              {t.busy ? null : t.path && t.skill ? <span className="value">Installed</span> : <button onClick={() => install(t)}>Install</button>}
-            </div>
+              {!t.busy && t.path && t.skill && <span className="value">Installed</span>}
+              <Icon name="forward" size={16} />
+            </button>
           ))}
         </div>
         <p className="page-note">{swap("Plugins let agents do more on")} {phone ? "your computer" : "this computer"}.</p>
-        <SchemaRows schema={schema} section="tools" parts={parts} onSet={setOne} />
+        <SchemaRows schema={schema} section="tools" pick={(s) => !s.plugin} parts={parts} onSet={setOne} />
         </div>}
+        {/* The page of one plugin, over the Plugins section, as the page of a runtime: its install, its website, and its
+            own settings, which are the rows of the schema with `plugin` (docs/wiki/settings.md). Install is here and
+            not on the row of the list, because a row that opens a page cannot hold a second button. */}
+        {section === "tools" && tool && (
+          <div className="page">
+            <div ref={pluginEdge} className="page-body">
+              <div className="page-head">
+                <button className="icon page-back" data-native="agent-back" data-icon="back" data-glyph="22" onClick={() => setPlugin("")} title={nameOf("tools")} aria-label={`Back to ${nameOf("tools")}`}>
+                  <Icon name="back" />
+                </button>
+                <h1 className="page-title">{tool.name}</h1>
+              </div>
+              <div className="settings-panel">
+                <div className="group">
+                  <div className="row">
+                    <span>
+                      {tool.busy ? "Installing…" : tool.path && tool.skill ? "Installed" : tool.path ? "No skill" : "Not installed"}
+                      {tool.error && <small>{tool.error}</small>}
+                    </span>
+                    {!tool.busy && !(tool.path && tool.skill) && <button onClick={() => install(tool)}>Install</button>}
+                  </div>
+                  {tool.folder && (
+                    <div className="row">
+                      <span>Version</span>
+                      <span className="value">{tool.folder.version ?? ""}</span>
+                      {tool.folder.update && !tool.busy && <button onClick={() => updatePlugin(tool)}>Update</button>}
+                    </div>
+                  )}
+                  {tool.url && (
+                    <button className="row nav" onClick={() => openLink(tool.url)}>
+                      <span>Website</span>
+                      <span className="value">{new URL(tool.url).host.replace(/^www\./, "")}</span>
+                      <Icon name="forward" size={16} />
+                    </button>
+                  )}
+                </div>
+                <p className="page-note">{swap(tool.about)}.</p>
+                <SchemaRows schema={schema} section="tools" pick={(s) => s.plugin === tool.id} parts={parts} onSet={setOne} />
+                {/* The rows that the plugin declares in settings.json of its folder. */}
+                <SchemaRows schema={schema} section={`plugin:${tool.id}`} onSet={setOne} />
+                {tool.folder?.remove && !tool.busy && (
+                  <div className="group">
+                    <button className="row act danger" onClick={() => removePlugin(tool)}>
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* The theme and the color. They have a tab of their own, so General stays short. */}
         {/* Below them, the font and the size of the Markdown in the chat and of the points of the summary. */}
@@ -2056,8 +2135,9 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ) : (
             <div className="row dim">No voice key on this computer</div>
           )}
-          {/* The model of the brain (bridge/brain.ts), for the calls that it thinks for: Claude and the voice plugins. */}
-          {(provider === "claude" || isVoicePlugin(provider)) && (
+          {/* The model of the brain (bridge/brain.ts) of the Claude call. A voice plugin has its own settings on its page
+              in Plugins, and its Brain row is one of them. */}
+          {provider === "claude" && (
             <div className="row">
               <span>Brain</span>
               <Dropdown value={brain} onChange={chooseBrain} options={[{ value: "haiku", label: "Haiku" }, { value: "sonnet", label: "Sonnet" }, { value: "opus", label: "Opus" }]} />

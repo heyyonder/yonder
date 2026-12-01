@@ -11,7 +11,7 @@ export const RAW = "https://raw.githubusercontent.com/heyyonder/yonder";
 export const sha256 = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const THEMES = join(import.meta.dir, "../../themes");
 const SOUNDS = join(import.meta.dir, "../../public/sounds");
-const SHOTS = ["agents-light", "chat-light", "approval-light", "agents-dark", "chat-dark"];
+const SHOTS = ["agents-light", "chat-light", "approval-light", "agents-dark", "chat-dark", "approval-dark"];
 
 export function marketList(commit = "0".repeat(40)) {
   const at = `${RAW}/${commit}/themes`;

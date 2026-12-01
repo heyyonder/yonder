@@ -31,16 +31,26 @@ function setSounds(values: Record<string, string | null>, sync = true) {
   return before;
 }
 
+// The look of the app now, and the pictures of an entry in a look. A picture whose name ends in "-dark" shows the dark
+// look (docs/wiki/marketplace.md). An entry with pictures of one look only shows them in both looks.
+const appLook = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+const isDark = (p: string) => /-dark\.[a-z]+$/.test(p);
+const shotsOf = (e: Entry, look: string) => {
+  const mine = e.pictures.filter((p) => isDark(p) === (look === "dark"));
+  return mine.length ? mine : e.pictures;
+};
+const bothLooks = (e: Entry) => e.pictures.some(isDark) && e.pictures.some((p) => !isDark(p));
+
 // A picture of a theme has an empty band at its top and its bottom, where the phone draws its own parts. So the status
 // bar, the Dynamic Island and the home bar go over it, each sized as a part of the width of the picture (src/app.css).
 // An entry with no picture, as in the demo, shows the swatch of its built-in theme.
 // A pack with no picture shows a speaker.
-function Shot({ e, n = 0 }: { e: Entry; n?: number }) {
-  if (!e.pictures[n] && e.kind === "sounds") return <Icon name="volume" size={phone ? 24 : 40} />;
-  if (!e.pictures[n]) return e.kind === "theme" && own(e) ? <Swatch colors={colorsOf(SAMPLES[e.theme.builtin])} dark={document.documentElement.dataset.theme === "dark"} /> : null;
+function Shot({ e, src }: { e: Entry; src?: string }) {
+  if (!src && e.kind === "sounds") return <Icon name="volume" size={phone ? 24 : 40} />;
+  if (!src) return e.kind === "theme" && own(e) ? <Swatch colors={colorsOf(SAMPLES[e.theme.builtin])} dark={appLook() === "dark"} /> : null;
   return (
     <span className="market-shot">
-      <img src={e.pictures[n]} alt="" loading="lazy" draggable={false} />
+      <img src={src} alt="" loading="lazy" draggable={false} />
       <span className="market-status">
         9:41
         <svg viewBox="0 0 50 12" aria-hidden>
@@ -78,11 +88,13 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   // The pack that an install uses now, with the sounds before it, until Keep, Back or 30 seconds.
   const [keep, setKeep] = useState<{ name: string; before: Record<string, string | null> }>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The look of the pictures of an entry: first the look of the app, and the person can show the other look.
+  const [look, setLook] = useState(appLook);
   const slides = useRef<HTMLDivElement>(null);
   const edge = useSwipeBack(() => setOpen(""));
   const fail = (e: unknown) => setError((e as Error).message);
   useEffect(() => void loadMarket().then(setMarket, fail), []);
-  useEffect(() => (setTold(false), setAt(0), setError("")), [open]);
+  useEffect(() => (setTold(false), setAt(0), setError(""), setLook(appLook())), [open]);
 
   const inUse = lookId().split("@")[0];
   const screenOf = (e: Entry) => (e.kind === "sounds" ? (own(e) ? e.sounds.builtin : market?.here[e.id]) : own(e) ? e.theme.builtin : market?.here[e.id]);
@@ -174,7 +186,7 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
           <div key={e.id} className={phone ? "row market-row" : "market-card"}>
             <button className="market-open" onClick={() => setOpen(e.id)}>
               <span className="market-pv">
-                <Shot e={e} />
+                <Shot e={e} src={shotsOf(e, appLook())[0]} />
               </span>
               <span>
                 {e.name}
@@ -201,16 +213,25 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
               {one.pictures.length > 0 && (
                 <div className="market-gallery">
                   <div ref={slides} className="market-slides" onScroll={(ev) => setAt(Math.round(ev.currentTarget.scrollLeft / ev.currentTarget.clientWidth))}>
-                    {one.pictures.map((p, n) => (
+                    {shotsOf(one, look).map((p) => (
                       <span key={p} className="market-pv">
-                        <Shot e={one} n={n} />
+                        <Shot e={one} src={p} />
                       </span>
                     ))}
                   </div>
-                  {one.pictures.length > 1 && (
+                  {shotsOf(one, look).length > 1 && (
                     <div className="market-dots">
-                      {one.pictures.map((p, n) => (
+                      {shotsOf(one, look).map((p, n) => (
                         <button key={p} aria-label={`Picture ${n + 1}`} aria-current={n === at || undefined} onClick={() => slides.current?.scrollTo({ left: n * slides.current.clientWidth, behavior: "smooth" })} />
+                      ))}
+                    </div>
+                  )}
+                  {bothLooks(one) && (
+                    <div className="seg market-look">
+                      {["light", "dark"].map((l) => (
+                        <button key={l} className={look === l ? "on" : undefined} aria-pressed={look === l} onClick={() => (setLook(l), setAt(0), slides.current?.scrollTo({ left: 0 }))}>
+                          {l === "light" ? "Light" : "Dark"}
+                        </button>
                       ))}
                     </div>
                   )}
