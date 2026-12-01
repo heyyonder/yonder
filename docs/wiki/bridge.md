@@ -245,6 +245,11 @@
   relay sends one answer in one frame of 1 MiB, so the bridge removes
   the oldest entries until the answer is 900 KB or less. Each entry also
   gives the pictures, videos and sounds that it names (see the Mac app).
+  A turn of an agent gives 8 at most, so a long list of files does not
+  fill the chat. A message of the user gives all its pictures, because
+  the user sent each one, for example 10 photos from the share sheet.
+  The chat stacks 5 or more pictures as a grid of 2 by 2 with "+N" on
+  the fourth tile, and a tap on "+N" shows them all.
 - The Context tab loads 300 more entries when the user scrolls near its
   top, until a load gives no more, and the entries that the user sees
   stay in place. When the load fails, or the Mac gives no answer in 20
