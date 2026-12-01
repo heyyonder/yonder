@@ -178,7 +178,7 @@ class YonderBrain(FrameProcessor):
         self._held: list[dict] = []  # The events of the brain that came while the user talked.
         self._note: str | None = None  # The note that the brain answers now, until the user hears a word of it.
         self._user = False  # The user talks: a turn of Smart Turn runs.
-        self._bot = False  # The bot speaks.
+        self._bot = False  # The bot speaks, or Kokoro makes the sound of a text.
         self._busy = False  # The brain has a turn.
         self._last = time.monotonic()  # The end of the last words of the user or of the bot.
 
@@ -215,6 +215,8 @@ class YonderBrain(FrameProcessor):
             if e["text"].lower() in QUIET:
                 return
             self._note = None
+            # Kokoro needs a moment before the first sound, and the pause must not start before it.
+            self._bot = True
             await self.push_frame(TTSSpeakFrame(e["text"]))
         await self._tell(e)
         if e["type"] == "done" and e["text"] != "stopped":
@@ -258,6 +260,9 @@ class YonderBrain(FrameProcessor):
         elif isinstance(frame, (UserStartedSpeakingFrame, UserStoppedSpeakingFrame)):
             self._user = isinstance(frame, UserStartedSpeakingFrame)
             self._last = time.monotonic()
+            # The words of the user interrupt the voice of the bot, also a sound that did not start yet.
+            if self._user:
+                self._bot = False
             await self.push_frame(frame, direction)
         elif isinstance(frame, (BotStartedSpeakingFrame, BotStoppedSpeakingFrame)):
             self._bot = isinstance(frame, BotStartedSpeakingFrame)
@@ -278,6 +283,8 @@ class YonderBrain(FrameProcessor):
                 await self._tell({"type": "heard", "text": text})
                 reply = await self._post({"stop": True, "text": text})
                 self._stale = max(self._stale, reply.get("n", 0))
+                # The held events of the stopped turn are stale, so the answer to these words does not wait behind them.
+                self._held = [e for e in self._held if e["n"] > self._stale]
         elif isinstance(frame, (EndFrame, CancelFrame)):
             await self._close()
             await self.push_frame(frame, direction)
