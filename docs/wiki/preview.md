@@ -359,23 +359,40 @@ Claude can then use the tools of Yonder, such as `start_worker` and
   of 6 digits. The code works one time, for 5 minutes, and five wrong tries
   end it. Then Claude gets a token with PKCE, and each `/mcp` request needs
   the token. `remote.json` keeps only the hash of each token.
-- **Connect.** Open Settings, MCP, and tap Copy, or say "connect Claude"
-  to Yonder. In Claude, open Customize (Settings in an older app), then
-  Connectors, then Add, then Add custom connector, and paste the
-  address. Type the code on the page that opens. A connector that the
-  user adds on claude.ai also shows in the phone app.
+- **Connect.** Open Settings, MCP, and tap Add to Claude, or scan its QR
+  code on the Mac with the camera of the phone. The browser opens
+  claude.ai with Add custom connector filled in: the name Yonder and the
+  address. Tap Add, then type the code on the page that opens. A connector
+  that the user adds on claude.ai also shows in each Claude app.
+  - The link is `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=…&connectorUrl=…`.
+    Anthropic does not document it, and claude.ai shows a warning that an
+    external link filled in the form.
+  - The link ends in `#no_universal_links`. The Claude app on the iPhone
+    takes this link (the `apple-app-site-association` of claude.ai), but
+    it opens no form for it. The ending keeps the link in the browser.
+  - The other way still works: Copy the address, and in Claude open
+    Customize, Connectors, Add, Add custom connector, and paste it. Or
+    say "connect Claude" to Yonder.
 - **The word "plugins".** The screen calls the tools of Yonder
   "plugins": the Yonder plugins switch of Claude Code and of each other
   CLI in Agents, and the Plugins section (id `tools`: Browser Harness,
   Kokoro, The Mind). The names of the MCP tools, their
   descriptions, the ids and the code keep the word "tool".
 - **The MCP section of the Settings** (`bridge/settings/mcp.json`, on
-  the phone and the Mac, in each theme). It shows the address with a
-  Copy button, the code, a line on how to add the connector in Claude,
-  and Disconnect all, which calls `connect_claude` with `revoke` and
-  names the connected apps. The page makes a code when it opens, and
-  Copy puts the address on the clipboard in the tap and makes a new
-  code. `connect_claude` with `code: false` gives the address with no
+  the phone and the Mac, in each theme). It shows Add to Claude, its QR
+  code on the Mac, the address with a Copy button, the code, a line on
+  how to add the connector in Claude, and Disconnect all, which calls
+  `connect_claude` with `revoke` and names the connected apps. The page
+  makes a code when it opens, and Add to Claude and Copy make a new
+  code. Copy puts the address on the clipboard in the tap.
+  - The page asks for Face ID on the phone, Touch ID or the password on
+    the Mac (`owner_check`), each time that it opens. It makes no code
+    and shows no address before a yes. A no shows only Unlock. The page
+    lets a person connect a Claude app to the computer, so a person who
+    picks up the open app must not get a code from it. An app with no
+    check (Linux, Windows, an older app) opens the page with none.
+    The `connect_claude` tool has no such check, because the voice agent
+    and the agents use it. `connect_claude` with `code: false` gives the address with no
   code, for a voice agent.
   - The section has its own place, so the user finds the address and
     the code without the voice agent, and the address shows at once,
