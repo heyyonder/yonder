@@ -16,6 +16,10 @@ const arg = (name: string, or = "") => {
 const CWD = arg("cwd");
 const N = Number(arg("n", "5"));
 const OUT = arg("out", join(CWD, "through-bridge.json"));
+// `--gap`: the ms between the answer and the second message. `--steer`: the Steer setting on. `--typed`: one more run
+// that sends a message into a turn that runs, to check the message typed into the live session (typeIn in main.ts).
+const GAP = Number(arg("gap", "3000"));
+const STEER = process.argv.includes("--steer");
 const APP = join(import.meta.dir, "../..");
 const free = Bun.serve({ port: 0, fetch: () => new Response() });
 const PORT = free.port;
@@ -23,7 +27,7 @@ free.stop(true);
 const BASE = `http://127.0.0.1:${PORT}`;
 const CONFIG = join(homedir(), `.config/yonder-${PORT}`);
 mkdirSync(CONFIG, { recursive: true });
-writeFileSync(join(CONFIG, "config.json"), JSON.stringify({ summaries: false, sumUp: false, textUp: false }));
+writeFileSync(join(CONFIG, "config.json"), JSON.stringify({ summaries: false, sumUp: false, textUp: false, steer: STEER }));
 // The bridge gets no variable of the Claude Code session that runs this script, and no config folder: the bridge reads
 // the transcripts of the default folder of Claude Code, so the agents run on the account of that folder.
 const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC)/.test(k))), YONDER_PORT: String(PORT) } as Record<string, string>;
@@ -64,9 +68,23 @@ async function answer(worker: string, word: string, from: number, max = 120_000)
 
 type Sample = { engine: string; round: number; cold?: number; warm?: number; survived?: boolean; error?: string };
 const samples: Sample[] = [];
+const chat = (id: string) => fetch(`${BASE}/conversation?worker=${id}`).then((r) => r.json(), () => []) as Promise<{ who: string; text?: string }[]>;
 const ENGINES = arg("engines", "claude,claudeprint,claudeacp").split(",");
 try {
   await start();
+  if (process.argv.includes("--typed")) {
+    const id = (await tool("start_worker", { workspace: CWD, task: "Write the numbers from 1 to 3000 in words, one per line. Do not use tools. Do not stop early.", name: "Bench typed", cli: "claude", model: "haiku", effort: "low", mode: "bypassPermissions" })).id;
+    await sleep(9000);
+    const before = (await tool("get_worker", { worker: id })).status;
+    const from = now();
+    const sent = await tool("message_worker", { worker: id, message: "Stop the list now, and reply with the single word: typed" });
+    const took = Math.round(now() - from);
+    let status = "";
+    for (const end = now() + 150_000; now() < end && status !== "done" && status !== "waiting"; await sleep(1000)) status = (await tool("get_worker", { worker: id })).status;
+    const list = await chat(id);
+    console.log(`typed: status before ${before} | the call took ${took} ms | note: ${sent.note} | status after ${status} | copies of the message ${list.filter((t) => t.who === "user" && t.text?.includes("Stop the list now")).length} | last answer: ${JSON.stringify(list.filter((t) => t.who !== "user").at(-1)?.text?.slice(-60))}`);
+    await tool("remove_worker", { worker: id }).catch(() => {});
+  }
   for (let round = 0; round < N; round++) {
     for (const engine of [...ENGINES].sort(() => Math.random() - 0.5)) {
       const s: Sample = { engine, round };
@@ -75,7 +93,7 @@ try {
         let from = now();
         id = (await tool("start_worker", { workspace: CWD, task: "Reply with the single word: ok", name: `Bench ${engine} ${round}`, cli: engine, model: "haiku", effort: "low", mode: "bypassPermissions" })).id;
         s.cold = await answer(id, "ok", from);
-        await sleep(3000);
+        await sleep(GAP);
         from = now();
         await tool("message_worker", { worker: id, message: "Reply with the single word: yes" });
         s.warm = await answer(id, "yes", from);
