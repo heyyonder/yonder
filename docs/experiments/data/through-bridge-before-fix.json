@@ -1,0 +1,98 @@
+{
+ "at": "2026-12-01T02:17:44.997Z",
+ "samples": [
+  {
+   "engine": "claudeacp",
+   "round": 0,
+   "cold": 7292,
+   "warm": 1588
+  },
+  {
+   "engine": "claude",
+   "round": 0,
+   "cold": 5396,
+   "warm": 14293
+  },
+  {
+   "engine": "claudeprint",
+   "round": 0,
+   "cold": 10169,
+   "warm": 4678
+  },
+  {
+   "engine": "claudeprint",
+   "round": 1,
+   "cold": 6740,
+   "warm": 4730
+  },
+  {
+   "engine": "claude",
+   "round": 1,
+   "cold": 4568,
+   "warm": 15019
+  },
+  {
+   "engine": "claudeacp",
+   "round": 1,
+   "cold": 15862,
+   "warm": 1548
+  },
+  {
+   "engine": "claudeacp",
+   "round": 2,
+   "cold": 6760,
+   "warm": 1568
+  },
+  {
+   "engine": "claudeprint",
+   "round": 2,
+   "cold": 11412,
+   "warm": 4645
+  },
+  {
+   "engine": "claude",
+   "round": 2,
+   "cold": 4590,
+   "warm": 14754
+  },
+  {
+   "engine": "claude",
+   "round": 3,
+   "cold": 4211,
+   "warm": 15041
+  },
+  {
+   "engine": "claudeprint",
+   "round": 3,
+   "cold": 6343,
+   "warm": 4611
+  },
+  {
+   "engine": "claudeacp",
+   "round": 3,
+   "cold": 6750,
+   "warm": 1686
+  },
+  {
+   "engine": "claude",
+   "round": 4,
+   "cold": 5314,
+   "warm": 13498,
+   "survived": true
+  },
+  {
+   "engine": "claudeacp",
+   "round": 4,
+   "cold": 6572,
+   "warm": 1282,
+   "survived": true
+  },
+  {
+   "engine": "claudeprint",
+   "round": 4,
+   "cold": 6408,
+   "warm": 4876,
+   "survived": true
+  }
+ ]
+}

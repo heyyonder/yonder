@@ -1,0 +1,36 @@
+{
+ "at": "2026-12-01T02:32:39.329Z",
+ "samples": [
+  {
+   "engine": "claude",
+   "round": 0,
+   "cold": 6170,
+   "warm": 4458
+  },
+  {
+   "engine": "claude",
+   "round": 1,
+   "cold": 4150,
+   "warm": 4705
+  },
+  {
+   "engine": "claude",
+   "round": 2,
+   "cold": 4103,
+   "warm": 3758
+  },
+  {
+   "engine": "claude",
+   "round": 3,
+   "cold": 4162,
+   "warm": 2326
+  },
+  {
+   "engine": "claude",
+   "round": 4,
+   "cold": 4173,
+   "warm": 3884,
+   "survived": true
+  }
+ ]
+}
