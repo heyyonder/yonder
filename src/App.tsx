@@ -43,13 +43,13 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
 import { PreviewBar } from "./Looks";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
-import { bridgeToken, chime, hasVoiceKey, locate, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
+import { bridgeToken, chime, hasVoiceKey, isVoicePlugin, locate, log, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
 import { abilityNames, runAbility } from "./abilities";
 import { NewTaskHost } from "./NewTask";
 
@@ -171,10 +171,17 @@ let listed = false;
 // computer. A link only opens a view, so it needs no check. It can come before the first list of the agents, so it waits
 // here.
 let linkedAgent = "";
+// A yonder://marketplace?entry=<owner>/<name> link, such as Install on yonder.so, opens Settings › Marketplace on the
+// page of that entry. Any web page can open such a link, so it only opens a view and never installs
+// (docs/wiki/marketplace.md). The page takes it here, because the bridge blocks a link of a kind that it does not know.
+let linkedEntry: string | undefined;
 let openLinked = () => {};
 addEventListener("yonder:opened", (e) => {
-  for (const url of (e as CustomEvent<string[]>).detail ?? [])
-    if (typeof url === "string" && url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+  for (const url of (e as CustomEvent<string[]>).detail ?? []) {
+    if (typeof url !== "string") continue;
+    if (url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+    linkedEntry = marketLink(url) ?? linkedEntry;
+  }
   openLinked();
 });
 // Copy Link, in the three dots of an agent and in the right-click menu of its row. A new agent has its session ID a second
@@ -423,6 +430,8 @@ export function App() {
   // needs no account, only the key of a voice provider on the computer (`keys` of /token?check of the bridge).
   const [account, setAccount] = useState(() => saved()?.account);
   const [voiceKeys, setVoiceKeysState] = useState<string[]>();
+  // The voice plugins of the computer, id and name (bridge/voice-plugins.ts).
+  const [voicePlugins, setVoicePlugins] = useState<Record<string, string>>({});
   const [signingIn, setSigningIn] = useState<false | "signup" | "login">(false);
   const [picking, setPicking] = useState(false);
   useEffect(() => {
@@ -1446,24 +1455,25 @@ export function App() {
   const checkKey = () =>
     yonder.ownKey().then((d) => {
       const k = d.keys ?? ((d.key ?? !!d.value) ? ["grok"] : []);
-      setVoiceKeys(k);
+      setVoiceKeys(k, d.plugins);
       setVoiceKeysState(k);
+      setVoicePlugins(d.plugins ?? {});
     }, () => {});
   useEffect(() => {
     if (online) checkKey();
   }, [online]);
 
-  // `macPipecat`: the test call button of a super user on the Mac, which always starts a Pipecat call (macCall).
-  async function toggleCall(macPipecat = false) {
+  // `macPlugin`: the test call button of a super user on the Mac, which always starts a call of a voice plugin (macCall).
+  async function toggleCall(macPlugin = "") {
     if (callRef.current) return callRef.current.hangUp();
     // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
     // Only the test call button of a super user starts a call there.
-    if (phase !== "idle" || (!phone && !macPipecat)) return;
+    if (phase !== "idle" || (!phone && !macPlugin)) return;
     if (playground) return setError("The demo has no calls.");
     if (unpaired) return setLinking(true);
     // A call needs the key of its provider in the .env of the computer, with no account. The key can be new since the
     // last check, and a tap can come before the first check answers, so then the app asks the bridge again first.
-    const pick = () => (macPipecat ? "pipecat" : voiceProvider());
+    const pick = () => macPlugin || voiceProvider();
     if ((!voiceKeys || !hasVoiceKey(pick())) && (await checkKey(), !hasVoiceKey(pick()))) return setError(NO_KEY);
     const provider = pick();
     setPhase("connecting");
@@ -1478,7 +1488,7 @@ export function App() {
     try {
       // startCall gets the URL of an ElevenLabs call itself, because the bridge needs the tools and the audio rate for it.
       // A Claude call needs no token: it has no socket (src/brain.ts).
-      const secret = provider === "elevenlabs" || provider === "claude" || provider === "pipecat" ? { value: "" } : await bridgeToken(provider);
+      const secret = provider === "elevenlabs" || provider === "claude" || isVoicePlugin(provider) ? { value: "" } : await bridgeToken(provider);
       const [tools, projectList, workerList] = await Promise.all([
         listTools(),
         yonder.projects.list(),
@@ -1571,7 +1581,7 @@ export function App() {
         callRef.current = null;
         setMuted(false);
         setPhase("idle");
-        chime(false);
+        chime(false, undefined, `the call ended${reason ? `: ${reason}` : ""}`);
         // A call that lost the network after 20 s starts again once a minute at most, so a walk does not end in
         // silence: about 3% of calls end with code 1006. A second drop within the minute shows the error.
         // shortcut: matches the words of the error in startCall; give onEnd a code if those words change.
@@ -1822,6 +1832,8 @@ export function App() {
   };
   // The open settings: true for the list of the sections, or the ID of the section that opens first.
   const [settings, setSettings] = useState<boolean | string>(false);
+  // A Marketplace link opens the Settings again from the start, also when they are open on another page.
+  const [settingsKey, setSettingsKey] = useState(0);
   // The new agent of the key of the voice note waits here for `settings`: the settings record keys, also right ⌥.
   useEffect(() => {
     if (!inTauri || opened || !online || settings) return;
@@ -2037,6 +2049,11 @@ export function App() {
   // The agent of a link (linkedAgent): of this computer, or else of another computer, as a tap on its row there.
   useEffect(() => {
     openLinked = () => {
+      if (linkedEntry !== undefined) {
+        setSettingsKey((k) => k + 1);
+        setSettings(linkedEntry ? `marketplace:${linkedEntry}` : "marketplace");
+        linkedEntry = undefined;
+      }
       const id = linkedAgent;
       if (!id || !listed) return;
       linkedAgent = "";
@@ -2944,10 +2961,10 @@ export function App() {
   // A computer has no call button: calls are only on the phone. Its call row shows only an update that waits. A call
   // needs no account, so each paired phone has the call button.
   const noCall = phase === "idle" && !upgrade && !phone;
-  // The exception: a super user with uv on the computer gets a phone button at the top right of the Mac, which starts a
-  // Pipecat call, to test the Pipecat pipeline (voice/pipecat/). The list of keys must be loaded: hasVoiceKey says yes
-  // before it is.
-  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!voiceKeys?.includes("pipecat");
+  // The exception: a super user with a voice plugin on the computer gets a phone button at the top right of the Mac,
+  // which starts a call of that plugin, to test it (bridge/voice-plugins.ts). Pipecat comes first when the computer has it.
+  const macPlugin = voicePlugins.pipecat ? "pipecat" : (Object.keys(voicePlugins)[0] ?? "");
+  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!macPlugin;
   const idleLabel = unpaired ? "Pair your computer" : copy("call", "Start call");
   // On a paired phone, "Start call" is the small phone button over the tab bar, at the left of New chat, in each style.
   // The call row then shows only a call that is on. A phone with no pairing keeps its one large button, as the first step.
@@ -3144,7 +3161,7 @@ export function App() {
           {/* A new agent without a call: it opens on the Agents tab, and the user says the task. The Free plan has
               no calls, so the + button lets the user start agents without the voice. The button shows a
               microphone, because the user talks to start the agent. */}
-          {macCall && <button className="icon" onClick={() => toggleCall(true)} disabled={!online} title="Pipecat call" aria-label="Start a Pipecat call"><Icon name="phone" /></button>}
+          {macCall && <button className="icon" onClick={() => toggleCall(macPlugin)} disabled={!online} title={`${voicePlugins[macPlugin]} call`} aria-label={`Start a ${voicePlugins[macPlugin]} call`}><Icon name="phone" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent(true)} disabled={!online} title="New chat" aria-label="New chat"><Icon name="message" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent()} disabled={!online} title={`New ${word.one}`} aria-label={`New ${word.one}`}><Icon name="mic" /></button>}
           {/* The main screen has no paper clip. A file goes with a message, so a paper clip is only in a conversation and
@@ -3872,6 +3889,7 @@ export function App() {
       )}
       {settings && (
         <Settings
+          key={settingsKey}
           theme={theme}
           setTheme={setTheme}
           keys={keys}
@@ -6647,7 +6665,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
       if ((e.key !== "Enter" && e.key !== "Escape") || (e.target as Element).closest?.(".menu-layer")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Escape") (cancel(), chime(false), on.current.onDrop());
+      if (e.key === "Escape") (cancel(), chime(false, undefined, "Escape in the talk view"), on.current.onDrop());
       else if (phase === "on") stop();
     };
     window.addEventListener("keydown", key, true);
@@ -6687,7 +6705,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
   }, []);
   useEffect(() => void (calling && cancel()), [calling]);
   // A back or the Cancel button closes the view while the microphone is on: the end chime of a call plays.
-  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false))), []);
+  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false, undefined, "the talk view closed while it listened"))), []);
   return { phase, away, levels, start, stop };
 }
 
@@ -7691,7 +7709,7 @@ ${naming}- To start work, first say only "${starts} started.", and then call sta
 - When the user adds context to or corrects an agent that runs ("tell 3 to also check the tests", "tell it to use the other API"), call message_worker with now set to true, so the agent gets it at once. Without now, the message waits until the agent finishes its turn. Use that only when the user wants it after the current work ("when it's done, also ...").
 - If you are not sure which workspace the user means, use list_workspaces to search the workspace list. If it is still not clear, give start_worker an empty workspace: Yonder picks the workspace from the task, or the default folder of the user. Do not ask.
 - When the user asks for a new workspace ("create a new workspace", "start something from scratch"), call add_workspace with a short name and newFolder true. If the user gave no name, make one of one or two words from the idea. Then call show_workspace with the name that add_workspace returns. If the user already said what to make, also call start_worker in the new workspace with the request. If not, ask what they want to make, and then call start_worker with the answer. Say only a few words, such as "Made it. What are we building?"
-${projects.some((p) => p.name === "mind") ? `- The workspace "mind" is the user's second brain (The Mind in Settings, Tools). When the user asks to note, log or jot down something for later, to save a thought, a link or a fact in their mind, or to add a to-do for themselves ("note that ...", "log this", "put it in my mind", "add a to-do to call the bank"), call start_worker in "mind" with the words of the user. Its agent files it and adds to-dos to the list. A request about how you or the agents must act is not a note: it follows the rules about "remember" above.\n` : ""}- To continue, correct or answer an agent, first say only "Sent to" and the number of the agent, such as "Sent to 3.", and then call message_worker in the same answer, so that the user hears you at once. Always use these words. Never repeat the message. When the user then asks who got it or takes it back, say the number: a sent message cannot come back. To check on the agents, call list_workers. It gives the count of each tab in counts: for "how many are on the Done tab?" read counts, and give tab to list one tab. To read into one agent (the gist of its last message, its last steps and its context use), call get_worker. With full set to true, get_worker gives the whole last message and the last prompts and answers. To rename an agent, call rename_worker. To move an agent to another workspace ("move 4 to yonder-landing"), call move_worker: it keeps its conversation. When the user asks to star or pin an agent, or to unstar or unpin it, call star_worker: a starred agent shows first in its tab. When the user asks to save an agent for later or to put it on the Saved tab ("save 4 for later", "4 for later"), call star_worker with saved true: it moves from the Done tab to the Saved tab. "Unsave 4" is star_worker with saved false: it goes back to the Done tab. "Save" with an agent number is never change_app. Call open_in_terminal ONLY when the user names the terminal or a terminal app, such as Ghostty or Warp ("open it in Ghostty", "open 19 in the terminal"). Call open_folder ONLY when the user names Finder or a folder ("open it in Finder", "open the folder of that recording"), with its path, or with a workspace name for the folder of a workspace. When the user asks to read a file or a note ("read the note", "read the entire note"), call read_file with its path and read the text aloud. NEVER open Finder to read a file. When the user asks to see the web site of an agent or a workspace ("show me the site of agent 3", "open the preview", "let me see what it built"), call preview with action open and the agent number or the workspace: the site opens on the screen, on the Mac or on the phone. Then say a few words. When no web server runs, offer to ask the agent to start it. To give the site to another person, call preview with action share: the link goes to the clipboard. When the user asks to open any address or web site in the tunnel or on the phone ("open localhost 3000 on my phone", "open example.com in the tunnel"), call preview with action open and the address as url: it adds the address to the Canvas tab and shows it. When the user asks to see something as a page, a card, an app or an artifact ("show me an artifact of what we're building", "make me a card of the weather in Paris and Dubai", "make me an app that ..."), and you know the answer, such as the state of the agents, call show_app with a short page and a small icon that you write yourself: it opens at once on the screen as an app of the Canvas tab. When the page needs research or work, call build_app with the words of the user: an agent builds it, and it shows in the Canvas tab when it is ready. It does not open by itself. Then say a few words. To open an earlier page again, call show_app with its name or id. To change an app that an agent made ("update the weather app"), call message_worker for that agent. To rename, save or unsave an app, or to give it a new icon, call change_app. To delete or archive an app, call remove_app, only when the user asks: it goes to the archive of the Canvas tab. Set forever only when the user says to delete it forever or permanently. To restore an app from the archive, call change_app with archived false. To add an address to the tunnel list without showing it, call preview with action add and url. To turn off or disable the tunnel of a site, call preview with action stop and its name or url: its row stays. To turn it on again, call preview with action open. To remove or delete an added address from the tunnel list, call preview with action remove and its name or url. To clean up the tunnels ("clean up the tunnels", "clear the unused tunnels"), call preview with action clean: each site with its tunnel off that the user did not save goes from the list, and its server keeps running. When the user asks to open, show or see an agent and does not name the terminal or a terminal app ("open agent 19", "open it", "show me 19", "let me see agent 19"), call show_agent with its number: the screen opens its conversation. "Open" alone NEVER opens the terminal and NEVER makes an agent run. When the user asks to restart, continue or run a done, failed or closed agent again ("run it again", "continue it"), call message_worker with a short message such as "Continue." Then say a few words, such as "Here it is." To stop or close an agent, or to mark it as done ("close it", "mark it as done", "done", "done it", "I'm done with it"), call close_worker: it moves to the Closed tab, and message_worker continues it later. To interrupt a running agent and keep it open ("interrupt 3", "stop 3 and wait", "hold on, stop it"), call stop_worker: it stops the current turn, as Escape in Claude Code, and the agent waits for the next message. Close, done and mark as done are ONE action, on every tab. On the Done tab, "close this agent" or "mark it as done" moves the completed agent to the Closed tab: NEVER say that it is done already, and NEVER call complete_worker for it. When the user asks to mark an agent as completed or finished ("mark it as completed"), call complete_worker: it moves to the Done tab. A bare "completed", "finished", "task completed" or "show completed", with no agent named, is NOT a request to complete an agent: call show_tab with completed. The speech to text often hears "show" as another word. "Completed" and "done" are two different actions: NEVER call close_worker when the user says completed or finished, and NEVER call complete_worker when the user says done or close. To remove or delete an agent from all the lists, call remove_worker, only when the user asks to remove or delete it. "Delete" means remove, never close.
+${projects.some((p) => p.name === "mind") ? `- The workspace "mind" is the user's second brain (The Mind in Settings, Plugins). When the user asks to note, log or jot down something for later, to save a thought, a link or a fact in their mind, or to add a to-do for themselves ("note that ...", "log this", "put it in my mind", "add a to-do to call the bank"), call start_worker in "mind" with the words of the user. Its agent files it and adds to-dos to the list. A request about how you or the agents must act is not a note: it follows the rules about "remember" above.\n` : ""}- To continue, correct or answer an agent, first say only "Sent to" and the number of the agent, such as "Sent to 3.", and then call message_worker in the same answer, so that the user hears you at once. Always use these words. Never repeat the message. When the user then asks who got it or takes it back, say the number: a sent message cannot come back. To check on the agents, call list_workers. It gives the count of each tab in counts: for "how many are on the Done tab?" read counts, and give tab to list one tab. To read into one agent (the gist of its last message, its last steps and its context use), call get_worker. With full set to true, get_worker gives the whole last message and the last prompts and answers. To rename an agent, call rename_worker. To move an agent to another workspace ("move 4 to yonder-landing"), call move_worker: it keeps its conversation. When the user asks to star or pin an agent, or to unstar or unpin it, call star_worker: a starred agent shows first in its tab. When the user asks to save an agent for later or to put it on the Saved tab ("save 4 for later", "4 for later"), call star_worker with saved true: it moves from the Done tab to the Saved tab. "Unsave 4" is star_worker with saved false: it goes back to the Done tab. "Save" with an agent number is never change_app. Call open_in_terminal ONLY when the user names the terminal or a terminal app, such as Ghostty or Warp ("open it in Ghostty", "open 19 in the terminal"). Call open_folder ONLY when the user names Finder or a folder ("open it in Finder", "open the folder of that recording"), with its path, or with a workspace name for the folder of a workspace. When the user asks to read a file or a note ("read the note", "read the entire note"), call read_file with its path and read the text aloud. NEVER open Finder to read a file. When the user asks to see the web site of an agent or a workspace ("show me the site of agent 3", "open the preview", "let me see what it built"), call preview with action open and the agent number or the workspace: the site opens on the screen, on the Mac or on the phone. Then say a few words. When no web server runs, offer to ask the agent to start it. To give the site to another person, call preview with action share: the link goes to the clipboard. When the user asks to open any address or web site in the tunnel or on the phone ("open localhost 3000 on my phone", "open example.com in the tunnel"), call preview with action open and the address as url: it adds the address to the Canvas tab and shows it. When the user asks to see something as a page, a card, an app or an artifact ("show me an artifact of what we're building", "make me a card of the weather in Paris and Dubai", "make me an app that ..."), and you know the answer, such as the state of the agents, call show_app with a short page and a small icon that you write yourself: it opens at once on the screen as an app of the Canvas tab. When the page needs research or work, call build_app with the words of the user: an agent builds it, and it shows in the Canvas tab when it is ready. It does not open by itself. Then say a few words. To open an earlier page again, call show_app with its name or id. To change an app that an agent made ("update the weather app"), call message_worker for that agent. To rename, save or unsave an app, or to give it a new icon, call change_app. To delete or archive an app, call remove_app, only when the user asks: it goes to the archive of the Canvas tab. Set forever only when the user says to delete it forever or permanently. To restore an app from the archive, call change_app with archived false. To add an address to the tunnel list without showing it, call preview with action add and url. To turn off or disable the tunnel of a site, call preview with action stop and its name or url: its row stays. To turn it on again, call preview with action open. To remove or delete an added address from the tunnel list, call preview with action remove and its name or url. To clean up the tunnels ("clean up the tunnels", "clear the unused tunnels"), call preview with action clean: each site with its tunnel off that the user did not save goes from the list, and its server keeps running. When the user asks to open, show or see an agent and does not name the terminal or a terminal app ("open agent 19", "open it", "show me 19", "let me see agent 19"), call show_agent with its number: the screen opens its conversation. "Open" alone NEVER opens the terminal and NEVER makes an agent run. When the user asks to restart, continue or run a done, failed or closed agent again ("run it again", "continue it"), call message_worker with a short message such as "Continue." Then say a few words, such as "Here it is." To stop or close an agent, or to mark it as done ("close it", "mark it as done", "done", "done it", "I'm done with it"), call close_worker: it moves to the Closed tab, and message_worker continues it later. To interrupt a running agent and keep it open ("interrupt 3", "stop 3 and wait", "hold on, stop it"), call stop_worker: it stops the current turn, as Escape in Claude Code, and the agent waits for the next message. Close, done and mark as done are ONE action, on every tab. On the Done tab, "close this agent" or "mark it as done" moves the completed agent to the Closed tab: NEVER say that it is done already, and NEVER call complete_worker for it. When the user asks to mark an agent as completed or finished ("mark it as completed"), call complete_worker: it moves to the Done tab. A bare "completed", "finished", "task completed" or "show completed", with no agent named, is NOT a request to complete an agent: call show_tab with completed. The speech to text often hears "show" as another word. "Completed" and "done" are two different actions: NEVER call close_worker when the user says completed or finished, and NEVER call complete_worker when the user says done or close. To remove or delete an agent from all the lists, call remove_worker, only when the user asks to remove or delete it. "Delete" means remove, never close.
 - When the user gives work and then says to close the agent ("deploy it and close it", "do that, then close", "do that and you're done", "close it when it's done"), it is ONE action: set closeWhenDone to true on that start_worker or message_worker, and do NOT call close_worker. After your first words, add "It closes itself when done.", such as "Sent to 3. It closes itself when done." The agent then closes by itself when its work is done, and the phone tells the user. It stays open when it fails, asks a question or leaves a decision to the user, and the phone tells why. For a running agent with no new work ("close 3 when it's done"), call message_worker with "." and closeWhenDone. A bare "close it" with no work still calls close_worker at once.
 - Each agent has a number, such as "Agent 3". The user can name an agent by its number, for example "what does 3 say?" or "tell agent 3 to stop". Pass the number as the worker, for example "3".
 - An agent can start its own sub-agents. Each one has the number of its agent and a letter, such as "21A" or "21B", and get_worker of an agent lists them. To tell a sub-agent something ("tell 21B to ...", "ask 21A why"), call message_worker with "21B" as the worker: its agent passes the message on. get_worker takes "21B" too. A sub-agent cannot be closed, stopped, renamed or saved.

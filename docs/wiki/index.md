@@ -12,7 +12,7 @@ Each file has the same form: where the code is, then one bullet for each decisio
 - [architecture](architecture.md): Architecture. Why Grok talks to the workers through the bridge, with no session
   between them.
 - [voice-agent](voice-agent.md): Voice agent (Grok). The realtime call, the voice and its volume, the other voice
-  models, the Claude and Pipecat calls, and how Grok uses the tools.
+  models, the Claude call, the voice plugins, and how Grok uses the tools.
 - [bridge](bridge.md): Bridge. The MCP server that starts the workers: its tools, its port, the grants of macOS and
   two OS users on one computer.
 - [workers](workers.md): Workers. The Claude Code sessions, the agents in other CLIs, herdr-core, profiles, people, schedules,
@@ -28,6 +28,8 @@ Each file has the same form: where the code is, then one bullet for each decisio
 - [screens](screens.md): Screens and styles. The default screen, the gallery of screens and the screen that an agent
   builds.
 - [settings](settings.md): Settings. The sections, the words, the place of each row, the account and the two backups.
+- [marketplace](marketplace.md): Marketplace. The list of yonder.so, the install of a theme with its hash, and why a
+  link never installs.
 - [carplay](carplay.md): CarPlay. The car mode of the phone app.
 - [watch](watch.md): Apple Watch. The watch app: a Talk button, the call and the list of the agents.
 - [apps](apps.md): Apps. The Canvas tab: the pages, the sites and the approvals that the agents make.
