@@ -16,7 +16,7 @@ import { ActionSheet, ask as nativeAsk, AskHost } from "./ask";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { android, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, ding, whoosh, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
-import { accept, channel, count as buildCount, forHost, ghostty, installed, platform, running, useFront } from "./front";
+import { accept, channel, count as buildCount, forHost, terminal, installed, platform, running, useFront } from "./front";
 import { Empty } from "./Empty";
 import { find, places } from "./find";
 import { pastePlan } from "./paste";
@@ -33,22 +33,23 @@ import { chromeVersion, menus, useNativeChrome, type ChromeMenuItem } from "./ch
 import { AttachSheet, type Recent } from "./Attach";
 import { Pair } from "./Pair";
 import { ready as cliReady, Setup, Wait, type Picked } from "./Setup";
-import { DEMO, demoFetch, isDemo, NO_AGENT } from "./demo";
+import { backFrom, enterPlayground, leavePlayground, playground } from "./playground";
 import { approveSecret } from "./Vault";
 import { Approval, AppIcon, ArtifactCard, IconPicker, Picker, ArtifactViewer, AskRow, changeCanvas, forgetGone, goneApp, isGone, screenOf, showArtifact, useCanvas, type Artifact } from "./Canvas";
 import { PairPhone, Welcome } from "./PairPhone";
 import { SignIn } from "./SignIn";
 import { FolderPicker } from "./FolderPicker";
-import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff } from "./account";
+import { Panel } from "./Panel";
+import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
 import { PreviewBar } from "./Looks";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
-import { bridgeToken, chime, hasVoiceKey, locate, openMic, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
+import { bridgeToken, chime, hasVoiceKey, isVoicePlugin, locate, log, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
 import { abilityNames, runAbility } from "./abilities";
 import { NewTaskHost } from "./NewTask";
 
@@ -79,9 +80,10 @@ const needsYou = (w: Worker) => w.status === "waiting" || (!!w.attention && w.st
 let openAgents: Worker[] = [];
 const TAB_NAME: Record<string, string> = { get agents() { return word.Many; }, completed: "Done", saved: "Saved", closed: "Closed" };
 // The row label of a Claude Code session that Yonder did not start, so that it does not look like a Yonder agent.
-const KIND: Record<"terminal" | "background", { label: string; tip: string }> = {
+const KIND: Record<NonNullable<Worker["kind"]>, { label: string; tip: string }> = {
   terminal: { label: "Own terminal", tip: "A Claude Code session in a terminal of this Mac. Yonder did not start it." },
   background: { label: "Background · not Yonder", tip: "A Claude Code background session that Yonder did not start. A message makes it a Yonder agent." },
+  herdr: { label: "herdr", tip: "A program in a terminal of herdr-core. A message goes into that terminal. Answer its questions in herdr." },
 };
 // What the user sees in the window, so that Grok knows what "this project" and "these agents" mean.
 // The tabs in the order of the screen. The calls of the past open from the history button in the title bar
@@ -169,10 +171,17 @@ let listed = false;
 // computer. A link only opens a view, so it needs no check. It can come before the first list of the agents, so it waits
 // here.
 let linkedAgent = "";
+// A yonder://marketplace?entry=<owner>/<name> link, such as Install on yonder.so, opens Settings › Marketplace on the
+// page of that entry. Any web page can open such a link, so it only opens a view and never installs
+// (docs/wiki/marketplace.md). The page takes it here, because the bridge blocks a link of a kind that it does not know.
+let linkedEntry: string | undefined;
 let openLinked = () => {};
 addEventListener("yonder:opened", (e) => {
-  for (const url of (e as CustomEvent<string[]>).detail ?? [])
-    if (typeof url === "string" && url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+  for (const url of (e as CustomEvent<string[]>).detail ?? []) {
+    if (typeof url !== "string") continue;
+    if (url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+    linkedEntry = marketLink(url) ?? linkedEntry;
+  }
   openLinked();
 });
 // Copy Link, in the three dots of an agent and in the right-click menu of its row. A new agent has its session ID a second
@@ -231,10 +240,6 @@ function act(tool: string, ws: Worker[], args: Record<string, unknown> = {}, pat
 type Link = { fetch: typeof bridgeFetch; call: (tool: string, args: Record<string, unknown>) => Promise<unknown>; act: typeof act; far?: boolean };
 const HERE_LINK: Link = { fetch: bridgeFetch, call: callTool, act };
 const LinkOf = createContext<Link>(HERE_LINK);
-// The link of a sample task (src/demo.ts): its chat comes from the screen, and each action fails with one line. As a
-// far link, it also answers for the pictures and the pages of the chat, so no request of a sample goes to the bridge.
-const refuse = () => Promise.reject(new Error(NO_AGENT));
-const DEMO_LINK: Link = { fetch: demoFetch, call: refuse, act: refuse, far: true };
 
 export function App() {
   // `theme` is the choice: light, dark or system. `shownTheme` is the theme on the screen, and system follows the device.
@@ -303,8 +308,11 @@ export function App() {
   const [linking, setLinking] = useState(() => phone && !isPaired() && !localStorage.getItem("onboarded"));
   // The first run after the pairing (src/Setup.tsx). `ask`: the Agent and the Look steps are not done for the computer yet (`onboarded` in phone.json).
   // A phone that closed during the setup opens on it again, because it still holds the push (`permsWait`).
-  const [setup, setSetup] = useState<{ ask: boolean } | undefined>(() =>
-    phone && isPaired() && localStorage.getItem("permsWait")
+  // `from`: the step to open, such as the Look step after "Try the demo" there (`backFrom`).
+  const [setup, setSetup] = useState<{ ask: boolean; from?: string } | undefined>(() =>
+    backFrom === "look"
+      ? { ask: true, from: "look" }
+      : phone && isPaired() && localStorage.getItem("permsWait")
       ? { ask: localStorage.getItem("onboarded") !== "on" }
       : // A check in the browser opens the setup with ?setup (only in the dev server).
         import.meta.env.DEV && new URLSearchParams(location.search).has("setup")
@@ -422,6 +430,8 @@ export function App() {
   // needs no account, only the key of a voice provider on the computer (`keys` of /token?check of the bridge).
   const [account, setAccount] = useState(() => saved()?.account);
   const [voiceKeys, setVoiceKeysState] = useState<string[]>();
+  // The voice plugins of the computer, id and name (bridge/voice-plugins.ts).
+  const [voicePlugins, setVoicePlugins] = useState<Record<string, string>>({});
   const [signingIn, setSigningIn] = useState<false | "signup" | "login">(false);
   const [picking, setPicking] = useState(false);
   useEffect(() => {
@@ -1445,23 +1455,27 @@ export function App() {
   const checkKey = () =>
     yonder.ownKey().then((d) => {
       const k = d.keys ?? ((d.key ?? !!d.value) ? ["grok"] : []);
-      setVoiceKeys(k);
+      setVoiceKeys(k, d.plugins);
       setVoiceKeysState(k);
+      setVoicePlugins(d.plugins ?? {});
     }, () => {});
   useEffect(() => {
     if (online) checkKey();
   }, [online]);
 
-  async function toggleCall() {
+  // `macPlugin`: the test call button of a super user on the Mac, which always starts a call of a voice plugin (macCall).
+  async function toggleCall(macPlugin = "") {
     if (callRef.current) return callRef.current.hangUp();
-    // Calls are only on the phone. On a computer, the call key, the menu bar icon, `yonder call` and yonder.call.start
-    // start nothing.
-    if (phase !== "idle" || !phone) return;
+    // Calls are only on the phone. On a computer, the call key, the menu bar icon and yonder.call.start start nothing.
+    // Only the test call button of a super user starts a call there.
+    if (phase !== "idle" || (!phone && !macPlugin)) return;
+    if (playground) return setError("The demo has no calls.");
     if (unpaired) return setLinking(true);
     // A call needs the key of its provider in the .env of the computer, with no account. The key can be new since the
     // last check, and a tap can come before the first check answers, so then the app asks the bridge again first.
-    if ((!voiceKeys || !hasVoiceKey(voiceProvider())) && (await checkKey(), !hasVoiceKey(voiceProvider()))) return setError(NO_KEY);
-    const provider = voiceProvider();
+    const pick = () => macPlugin || voiceProvider();
+    if ((!voiceKeys || !hasVoiceKey(pick())) && (await checkKey(), !hasVoiceKey(pick()))) return setError(NO_KEY);
+    const provider = pick();
     setPhase("connecting");
     setError("");
     // The "Hey Yonder" helper closes the microphone before the call opens it, so that the two never share it.
@@ -1474,7 +1488,7 @@ export function App() {
     try {
       // startCall gets the URL of an ElevenLabs call itself, because the bridge needs the tools and the audio rate for it.
       // A Claude call needs no token: it has no socket (src/brain.ts).
-      const secret = provider === "elevenlabs" || provider === "claude" ? { value: "" } : await bridgeToken(provider);
+      const secret = provider === "elevenlabs" || provider === "claude" || isVoicePlugin(provider) ? { value: "" } : await bridgeToken(provider);
       const [tools, projectList, workerList] = await Promise.all([
         listTools(),
         yonder.projects.list(),
@@ -1484,7 +1498,9 @@ export function App() {
       ]);
       const text = instructions(projectList, workerList, viewRef.current);
       pushed.current = { text, at: Date.now() };
-      const c = await startCall(text, tools, () => screen(viewRef.current), show, showAgent, () => {
+      // startCall reads the provider only in its first lines, so the pin ends before the first await of the call.
+      pinProvider(provider);
+      const starting = startCall(text, tools, () => screen(viewRef.current), show, showAgent, () => {
         const project = focusOf(viewRef.current);
         return project && { name: project.name, path: project.path, ids: viewRef.current.agents.map((w) => w.id) };
         // An image of another computer (imageFetch) is not on this computer, so the call does not give it to an agent here.
@@ -1565,7 +1581,7 @@ export function App() {
         callRef.current = null;
         setMuted(false);
         setPhase("idle");
-        chime(false);
+        chime(false, undefined, `the call ended${reason ? `: ${reason}` : ""}`);
         // A call that lost the network after 20 s starts again once a minute at most, so a walk does not end in
         // silence: about 3% of calls end with code 1006. A second drop within the minute shows the error.
         // shortcut: matches the words of the error in startCall; give onEnd a code if those words change.
@@ -1575,10 +1591,13 @@ export function App() {
           setTimeout(() => void toggleRef.current(), 2000);
         } else if (reason) setError(reason);
       }, secret, opened);
+      pinProvider();
+      const c = await starting;
       callRef.current = c;
       setPhase("live");
       if (c.warning) setError(c.warning);
     } catch (e) {
+      pinProvider();
       // The microphone closes again when the call did not start.
       if (!callRef.current) opened.then((s) => s.getTracks().forEach((t) => t.stop()), () => {});
       setPhase("idle");
@@ -1703,12 +1722,11 @@ export function App() {
   const toggleRef = useRef(toggleCall);
   toggleRef.current = toggleCall;
   useEffect(() => {
-    // The window on Omarchy is a page with no Tauri. The call key (`yonder call` in omarchy/yonder) reaches it
-    // through the event stream of the bridge.
+    // The window on Linux and Windows is a page with no Tauri. Its event stream tells the bridge that it is open, so
+    // `yonder open` brings it to the front and opens no second one.
     if (!inTauri) {
-      if (phone) return;
+      if (phone || playground) return;
       const events = new EventSource(`${BRIDGE}/events`);
-      events.addEventListener("toggle-call", () => toggleRef.current());
       return () => events.close();
     }
     const stop = listen("toggle-call", () => toggleRef.current());
@@ -1800,7 +1818,7 @@ export function App() {
   // never shows it.
   const [welcome, setWelcome] = useState(false);
   useEffect(() => {
-    if (phone || !online || localStorage.getItem("welcomed")) return;
+    if (phone || playground || !online || localStorage.getItem("welcomed")) return;
     yonder.relay()
       .then((r: { phones?: unknown[] }) => (r.phones?.length ? localStorage.setItem("welcomed", "1") : setWelcome(true)), () => {});
   }, [online]);
@@ -1814,6 +1832,8 @@ export function App() {
   };
   // The open settings: true for the list of the sections, or the ID of the section that opens first.
   const [settings, setSettings] = useState<boolean | string>(false);
+  // A Marketplace link opens the Settings again from the start, also when they are open on another page.
+  const [settingsKey, setSettingsKey] = useState(0);
   // The new agent of the key of the voice note waits here for `settings`: the settings record keys, also right ⌥.
   useEffect(() => {
     if (!inTauri || opened || !online || settings) return;
@@ -2029,6 +2049,11 @@ export function App() {
   // The agent of a link (linkedAgent): of this computer, or else of another computer, as a tap on its row there.
   useEffect(() => {
     openLinked = () => {
+      if (linkedEntry !== undefined) {
+        setSettingsKey((k) => k + 1);
+        setSettings(linkedEntry ? `marketplace:${linkedEntry}` : "marketplace");
+        linkedEntry = undefined;
+      }
       const id = linkedAgent;
       if (!id || !listed) return;
       linkedAgent = "";
@@ -2432,17 +2457,17 @@ export function App() {
     if (listed && projects.length && !current) setSelected(ALL.path);
   }, [projects, current]);
   // The agents by number. A new step or a new status does not move a row, else the rows change places all the time.
-  // The demo (src/demo.ts): the lists show sample tasks on a phone with no computer, and on a computer with no task, no
-  // other computer and no agent that is ready, after its first poll and its list of the CLIs. The samples are never in
-  // `workers`: the poll, the actions and the voice read only the real agents. After the first real task, `demoDone`
-  // keeps the samples away for good.
+  // The offer of the demo (src/playground/): on a phone with no computer, and on a computer with no task, no other
+  // computer and no agent that is ready, after its first poll and its list of the CLIs. After the first real task,
+  // `demoDone` keeps the offer away for good.
   useEffect(() => {
-    if (workers.length) localStorage.setItem("demoDone", "1");
+    if (workers.length && !playground) localStorage.setItem("demoDone", "1");
   }, [workers.length > 0]);
-  const demo =
+  const offerDemo =
+    !playground &&
     !localStorage.getItem("demoDone") &&
     (unpaired || (listed && !workers.length && !others.length && clis.clis.length > 0 && !cliReady(clis.clis.find((c) => c.id === clis.cli))));
-  const agents = demo ? DEMO : [...(groups.get(selected) ?? [])].sort((a, b) => (a.num || 1e9) - (b.num || 1e9) || b.updatedAt - a.updatedAt);
+  const agents = [...(groups.get(selected) ?? [])].sort((a, b) => (a.num || 1e9) - (b.num || 1e9) || b.updatedAt - a.updatedAt);
   // The agents of each tab (tabOf).
   // The agent that slides out of a tab after a message stays in that tab until the slide ends.
   const byTab = (t: string) => agents.filter((w) => (w.id === leaving?.id ? leaving.tab : tabOf(w)) === t);
@@ -2489,7 +2514,7 @@ export function App() {
         Empty
       </button>
     );
-  const openedAgent = workers.find((w) => w.id === opened) ?? (demo ? DEMO.find((w) => w.id === opened) : undefined) ?? far.current?.w;
+  const openedAgent = workers.find((w) => w.id === opened) ?? far.current?.w;
   agentOpen.current = !!openedAgent;
   // The + button opens a new agent on the Agents tab: the user types the task, and Enter starts the agent.
   const drafting = opened === "new" && tab === "agents" && !!current;
@@ -2936,6 +2961,10 @@ export function App() {
   // A computer has no call button: calls are only on the phone. Its call row shows only an update that waits. A call
   // needs no account, so each paired phone has the call button.
   const noCall = phase === "idle" && !upgrade && !phone;
+  // The exception: a super user with a voice plugin on the computer gets a phone button at the top right of the Mac,
+  // which starts a call of that plugin, to test it (bridge/voice-plugins.ts). Pipecat comes first when the computer has it.
+  const macPlugin = voicePlugins.pipecat ? "pipecat" : (Object.keys(voicePlugins)[0] ?? "");
+  const macCall = !phone && phase === "idle" && !talkView && superuser() && !!macPlugin;
   const idleLabel = unpaired ? "Pair your computer" : copy("call", "Start call");
   // On a paired phone, "Start call" is the small phone button over the tab bar, at the left of New chat, in each style.
   // The call row then shows only a call that is on. A phone with no pairing keeps its one large button, as the first step.
@@ -2977,7 +3006,7 @@ export function App() {
   useNativeChrome(chromeTabs, TABS.includes(tab) ? tab : "", (id) => (id === tab ? setOpened("") : setTab(id)));
 
   // The open conversation. It shows over the list of its tab, and over the results of the Search tab.
-  const sheetLink = openedAgent && isDemo(openedAgent.id) ? DEMO_LINK : farLink;
+  const sheetLink = farLink;
   const convoSheet = openedAgent && (
     <div className={`sheet${cover ? " cover" : ""}${returned.current === opened ? " back" : ""}`}>
       {sheetLink ? (
@@ -3026,9 +3055,9 @@ export function App() {
     return null;
   };
   if (welcome) return <Welcome onDone={endWelcome} />;
-  if (setup) return <Setup ask={setup.ask} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
+  if (setup) return <Setup ask={setup.ask} from={setup.from} connect={<Logins others={others} />} theme={theme} setTheme={setTheme} onDone={endSetup} />;
   if (setupWait) return <Wait />;
-  if (linking) return <Pair onCancel={() => setLinking(false)} />;
+  if (linking) return <Pair onCancel={() => (isPaired() ? setLinking(false) : enterPlayground())} />;
 
   return (
     <main className={dragging ? "dragging" : undefined}>
@@ -3132,6 +3161,7 @@ export function App() {
           {/* A new agent without a call: it opens on the Agents tab, and the user says the task. The Free plan has
               no calls, so the + button lets the user start agents without the voice. The button shows a
               microphone, because the user talks to start the agent. */}
+          {macCall && <button className="icon" onClick={() => toggleCall(macPlugin)} disabled={!online} title={`${voicePlugins[macPlugin]} call`} aria-label={`Start a ${voicePlugins[macPlugin]} call`}><Icon name="phone" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent(true)} disabled={!online} title="New chat" aria-label="New chat"><Icon name="message" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent()} disabled={!online} title={`New ${word.one}`} aria-label={`New ${word.one}`}><Icon name="mic" /></button>}
           {/* The main screen has no paper clip. A file goes with a message, so a paper clip is only in a conversation and
@@ -3469,8 +3499,11 @@ export function App() {
           <Tabs.Panel key={t} className="panel" value={t}>
             {t === "agents" && <Logins others={others} />}
             {t === "agents" && !unpaired && offerCard()}
-            {/* The label of the demo. A computer with no agent gets the way to the list of the agents. */}
-            {t === "agents" && demo && <Offer title="Demo" text="Sample tasks. Your tasks show here." act={unpaired ? undefined : "Connect an agent"} onAct={() => setSettings("agents")} />}
+            {/* The way into the demo, and in the demo the way out. */}
+            {t === "agents" && offerDemo && (
+              <Offer title="Demo" text={`See Yonder with sample ${word.many}.`} act="Try the demo" onAct={enterPlayground} second={unpaired ? undefined : { act: `Connect an ${word.one}`, onAct: () => setSettings("agents") }} />
+            )}
+            {t === "agents" && playground && <Offer title="Demo" text={`Sample ${word.many}. Nothing runs.`} act="Leave" onAct={leavePlayground} />}
             {!current ? (
               <Empty title="No workspace">Tap the name at the top to select a workspace.</Empty>
             ) : (
@@ -3524,8 +3557,6 @@ export function App() {
                           too, each title names its computer first, as "Studio · sundial". */}
                       {(!showHere
                         ? []
-                        : demo
-                        ? [{ p: current, ws: lists[t] }] // The samples have no workspace of the computer, so they show as one group.
                         : current === ALL
                         ? t === "closed"
                           ? byClose(lists.closed)
@@ -3533,14 +3564,14 @@ export function App() {
                         : [{ p: current, ws: lists[t] }]
                       ).map(({ p, ws }) => (
                         <Fragment key={ws[0] ? keyOf(ws[0]) : p.path}>
-                          {current === ALL && !demo && (
+                          {current === ALL && (
                             <div className={p.path === dropOn ? "list-title drop" : "list-title"} data-project={p.path}>
                               <Favicon path={p.path} loading="lazy" />
                               {farIn(t) && `${hereName || HERE} · `}
                               {p.name}
                             </div>
                           )}
-                          <LinkOf.Provider value={demo ? DEMO_LINK : HERE_LINK}>
+                          <LinkOf.Provider value={HERE_LINK}>
                             {ws.map((w) => (
                               <WorkerRow key={keyOf(w)} w={w} now={now} leaving={w.id === leaving?.id} onOpen={() => setOpened(w.id)} moves={movesOf(w)} />
                             ))}
@@ -3858,6 +3889,7 @@ export function App() {
       )}
       {settings && (
         <Settings
+          key={settingsKey}
           theme={theme}
           setTheme={setTheme}
           keys={keys}
@@ -4888,7 +4920,7 @@ function Quote({ children }: { children?: ReactNode }) {
 // The conversation of one agent: the prompts, the answers in Markdown, and one short line for each tool call.
 // It loads again every 3 seconds while the agent runs, and it stays at the bottom when the user is there.
 // The box at the bottom sends a message to the agent, as the prompt of Claude Code does.
-type Command = { name: string; description: string; terminal?: boolean };
+type Command = { name: string; description: string; terminal?: boolean; panel?: boolean };
 
 // The spoken brief of each agent, as sound, for the listen button of a conversation: the brief of the summary of the
 // bridge (`spoken`), in the Grok voice of the account (/speak). The sound stays until the brief changes, so a replay
@@ -5293,6 +5325,8 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   // The attached images and recordings go with the message, and then leave the screen.
   // Dictation gives the text, because the draft of this render is older.
   const waits = !!images.waits;
+  // The built-in command whose panel shows (src/Panel.tsx), such as "/mcp".
+  const [panel, setPanel] = useState("");
   const send = async (text: string | Recorded = draft) => {
     setReplay(false);
     const recorded = typeof text !== "string";
@@ -5304,6 +5338,15 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     setDraft("");
     setSendError("");
     bottom.current = true;
+    // The model and the effort of an agent are the controls at the top of its chat. The panel of Claude Code for them
+    // sets the default of each new session, and it would stay open on the hidden screen of the session.
+    if (/^\/(model|effort)$/.test(message)) return setSendError("Change the model and the effort at the top of the chat.");
+    // A built-in command with a panel shows it in a card, for an agent of Yonder in Claude Code. With arguments, such as
+    // "/mcp reconnect all", it answers as text.
+    if (/^\/[\w-]+$/.test(message) && !w.kind && !w.cli && !w.parent) {
+      const list = commands ?? ((await yonder.chat.commands(w.path, w.cli, link.fetch).catch(() => [])) as Command[]);
+      if (list.find((c) => c.name === message.slice(1))?.panel) return setPanel(message);
+    }
     // A side question (/btw) gets its answer at the end of the chat, and the agent does not stop. The conversation never
     // has it, so it is not a sent message, and its images wait for the next message.
     if (/^\/btw(?:\s|$)/.test(message)) {
@@ -5322,7 +5365,8 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     const slashed = message.startsWith("/");
     const msg = { text: message, seen: said(turns, message), urls: slashed ? [] : images.urls?.(), places: slashed ? [] : images.places?.(), busy: w.status === "running" && !steer };
     // A dictation of an offline Mac has no words yet, so it shows no message.
-    if (w.kind !== "terminal" && !w.parent && !recorded) setSent((s) => [...s, msg]);
+    // A terminal session gets no message (it goes to a copy), and herdr shows it in its terminal.
+    if (w.kind !== "terminal" && w.kind !== "herdr" && !w.parent && !recorded) setSent((s) => [...s, msg]);
     // A slash command goes alone. The images wait for the next message.
     const slash = message.startsWith("/");
     const attached = slash ? [] : await images.paths();
@@ -5335,7 +5379,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     (wakes ? link.act("message_worker", [w], args, { status: "running" }, false) : link.call("message_worker", args)).then(() => {
       setNext({});
       if (recorded) setSendError("The Mac is offline. The message goes when the Mac is back.");
-      // A built-in command shows on the screen of Claude Code, so it opens in Ghostty.
+      // A built-in command shows on the screen of Claude Code, so it opens in the terminal.
       const name = message.slice(1).split(/\s/)[0];
       if (slash && !phone && !w.kind && commands?.find((c) => c.name === name)?.terminal) yonder.tool("open_in_terminal", { worker: w.id }).catch(() => {});
     }, (e) => {
@@ -5494,7 +5538,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   // other actions.
   const canListen = sumUp && !calling && !w.parent && w.status !== "running";
   const canSave = !w.kind && !w.parent && w.status !== "running";
-  const canTerm = !w.kind && !w.parent && !phone;
+  const canTerm = (!w.kind || w.kind === "herdr") && !w.parent && !phone;
   const canLink = linkable(w);
   const copyLink = () => copyAgentLink(w);
   // The same menu as a native menu of iOS, on the native three dots of the iPhone (src/chrome.ts): the page sends the
@@ -5512,7 +5556,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
     ...(siteUrl ? [{ id: "tunnel", title: "Tunnel" }] : []),
     ...(canListen ? [{ id: "listen", title: listening ? "Stop" : "Listen" }] : []),
     ...(canSave ? [{ id: "save", title: w.saved ? "Unsave" : "Save for later" }] : []),
-    ...(canTerm ? [{ id: "terminal", title: `Open this session in ${cliName(w.cli)}, in ${ghostty ? "Ghostty" : "the terminal"}` }] : []),
+    ...(canTerm ? [{ id: "terminal", title: `Open ${w.kind === "herdr" ? "its terminal of herdr-core" : `this session in ${cliName(w.cli)}`}, in ${terminal || "the terminal"}` }] : []),
     ...(canRename ? [{ id: "rename", title: "Rename" }] : []),
     ...(canLink ? [{ id: "link", title: "Copy Link" }] : []),
     ...(canDone ? [{ id: "complete", title: "Complete" }] : []),
@@ -5731,8 +5775,8 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
             <Icon name="tick" />
           </button>
         )}
-        {/* The three dots hold the model, the effort, the permissions, the profile, Tunnel, Listen, Save for later, Open in
-            Ghostty on the Mac, Rename, Copy Link and Complete. Complete goes back to the list, where the agent shows on the Done
+        {/* The three dots hold the model, the effort, the permissions, the profile, Tunnel, Listen, Save for later, Open in the
+            terminal on the computer, Rename, Copy Link and Complete. Complete goes back to the list, where the agent shows on the Done
             tab. Each icon has the color of the text. The actions are in the menu, not buttons in this row, so the name
             is not cut. */}
         {moreItems.length > 0 && phone && themed() ? (
@@ -5788,8 +5832,8 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
                   )}
                   {canTerm && (
                     <Menu.Item className="menu-item" onClick={() => yonder.tool("open_in_terminal", { worker: w.id }).catch((e) => setSendError((e as Error).message))}>
-                      {ghostty ? <img src="/ghostty.png" alt="" /> : <Icon name="terminal" />}
-                      {ghostty ? "Open in Ghostty" : "Open in the terminal"}
+                      {terminal === "Ghostty" ? <img src="/ghostty.png" alt="" /> : <Icon name="terminal" />}
+                      Open in {terminal || "the terminal"}
                     </Menu.Item>
                   )}
                   {canRename && (
@@ -5969,10 +6013,10 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         {/* While the agent works, a shiny "Yondering…" shows at the end, as the spinner of Claude Code. The shine is the
             ShinyText of React Bits, as "Listening" in the talk view, with no bird in front of it. While the agent waits
             on a background task, such as a wait or a Monitor, it says "Monitoring…", and both words show when the turn
-            runs beside such a task. */}
+            runs beside such a task. While Claude Code compacts the conversation, it says "Compacting…". */}
         {w.status === "running" && (
           <li className="yondering" aria-label={`The ${word.one} ${w.monitoring === "only" ? "monitors" : w.monitoring ? "works and monitors" : "works"}`}>
-            <span className="shiny">{[w.monitoring !== "only" && "Yondering…", w.monitoring && "Monitoring…"].filter(Boolean).join(" · ")}</span>
+            <span className="shiny">{[w.monitoring !== "only" && (w.compacting ? "Compacting…" : "Yondering…"), w.monitoring && "Monitoring…"].filter(Boolean).join(" · ")}</span>
           </li>
         )}
         {side?.id === w.id && (
@@ -6048,6 +6092,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
         </button>
       )}
       {sendError && <p className="send-error">{sendError}</p>}
+      {panel && <Panel worker={w.id} command={panel} via={link.fetch} onClose={() => setPanel("")} />}
       {!talking && matches.length > 0 && (
         <ul className="commands" role="listbox" aria-label="Slash commands">
           {matches.map((c, i) => (
@@ -6108,7 +6153,7 @@ function Conversation({ w, onBack, images, clip, talkClip, attached, onSub, onSi
   );
 }
 
-// The install and the sign-in of a CLI (bridge/logins.ts), as /logins gives them.
+// The install and the sign-in of a CLI (bridge/runtimes/logins.ts), as /logins gives them.
 type Login = { id: string; name: string; step: "install" | "login" | "signed-out"; url?: string; code?: string; paste?: boolean; error?: string };
 const postJson = (fetch: (path: string, init?: RequestInit) => Promise<Response>, path: string, body: object) =>
   fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => {
@@ -6163,12 +6208,14 @@ export function Logins({ others = [], only }: { others?: Elsewhere[]; only?: str
 // the card takes it. A pasted code with its "#" goes at once. The tap on a card that waits for a link starts the sign-in,
 // and the page opens when the link comes.
 // One card for a new user at the top of the list (`offer` in App): a title, one line, one action, and an X.
-function Offer({ title, text, act, onAct, onClose }: { title: string; text: string; act?: string; onAct?: () => void; onClose?: () => void }) {
+// `second`: a second action, such as "Connect an agent" next to "Try the demo".
+function Offer({ title, text, act, onAct, second, onClose }: { title: string; text: string; act?: string; onAct?: () => void; second?: { act: string; onAct: () => void }; onClose?: () => void }) {
   return (
     <div className="setup offer">
       <b>{title}</b>
       <span>{text}</span>
       {act && <button onClick={onAct}>{act}</button>}
+      {second && <button onClick={second.onAct}>{second.act}</button>}
       {onClose && (
         <button className="offer-x" aria-label="Not now" title="Not now" onClick={onClose}>
           <Icon name="x" size={18} />
@@ -6618,7 +6665,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
       if ((e.key !== "Enter" && e.key !== "Escape") || (e.target as Element).closest?.(".menu-layer")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Escape") (cancel(), chime(false), on.current.onDrop());
+      if (e.key === "Escape") (cancel(), chime(false, undefined, "Escape in the talk view"), on.current.onDrop());
       else if (phase === "on") stop();
     };
     window.addEventListener("keydown", key, true);
@@ -6658,7 +6705,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
   }, []);
   useEffect(() => void (calling && cancel()), [calling]);
   // A back or the Cancel button closes the view while the microphone is on: the end chime of a call plays.
-  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false))), []);
+  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false, undefined, "the talk view closed while it listened"))), []);
   return { phase, away, levels, start, stop };
 }
 
@@ -7542,7 +7589,7 @@ function screen({ tab, project, agents, images, videos = [], pastes = 0, uploadi
       `Each request of the user goes to agent ${n} with message_worker, also a new task with no agent number, and also when agent ${n} is done. Call start_worker ONLY when the user names another agent or another project ("send it to 2"), asks for a new agent, or asks for a change of Yonder ("remember to ..."). "Another agent", "a new agent" or "get an agent to" with no agent number ALWAYS asks for a new agent, such as "send another agent to fix this". A command for this app ("update the app", "show completed", "end the call") calls its own tool, NEVER message_worker. When agent ${n} runs, send a new task without now, so that it gets the message after its next step and does not stop its work. A request while the user reads an agent goes to that agent. A question to YOU about agent ${n} or its result is not a request for it: "what did it say?", "give me a summary", "a better summary", "more details", "explain it", "is it good to go?". Words about your last answer are for you too: "that was a question", "I'm asking you". Then call get_worker with full set to true, wait for its result, and answer yourself. NEVER call message_worker for these. Once, the user asked you for a better summary of agent 2, and you sent the words to agent 2. ` +
       (open.parent
         ? `Agent ${n} is a sub-agent that agent ${open.num} started. message_worker and get_worker take "${n}", and agent ${open.num} passes a message on to it. It cannot be closed, stopped, renamed, saved or opened in the terminal.\n`
-        : `Call open_in_terminal for agent ${n} only when the user names Ghostty or the terminal. ` +
+        : `Call open_in_terminal for agent ${n} only when the user names the terminal or a terminal app, such as Ghostty or Warp. ` +
           `When its turn ends, the app tells you what the user asked and what it answered. Then tell the user both in one or two short sentences.\n`)
     : "";
   const attached = images
@@ -7651,7 +7698,7 @@ function instructions(projects: Project[], workers: Worker[], view: View) {
   return (
     forHost(`## Role & Persona
 You are Yonder, the voice of a team of coding agents on the user's Mac. Most agents run in Claude Code, and some run in another CLI, such as Codex.
-${phone ? "The user talks to you from the Yonder app on the phone, away from the Mac. You cannot open Ghostty, Finder or Chrome on the Mac, or record its screen. When the user asks for one of these, say that it works only from the Mac.\n" : ""}
+${phone ? "The user talks to you from the Yonder app on the phone, away from the Mac. You cannot open the terminal, Finder or Chrome on the Mac, or record its screen. When the user asks for one of these, say that it works only from the Mac.\n" : ""}
 ## Objective
 Turn what the user says into work for the agents, keep track of the agents, and tell the user what they did. You never do the coding work yourself.
 
@@ -7679,7 +7726,7 @@ ${naming}- To start work, first say only "${starts} started.", and then call sta
 - When the user adds context to or corrects an agent that runs ("tell 3 to also check the tests", "tell it to use the other API"), call message_worker with now set to true, so the agent gets it at once. Without now, the message waits until the agent finishes its turn. Use that only when the user wants it after the current work ("when it's done, also ...").
 - If you are not sure which workspace the user means, use list_workspaces to search the workspace list. If it is still not clear, give start_worker an empty workspace: Yonder picks the workspace from the task, or the default folder of the user. Do not ask.
 - When the user asks for a new workspace ("create a new workspace", "start something from scratch"), call add_workspace with a short name and newFolder true. If the user gave no name, make one of one or two words from the idea. Then call show_workspace with the name that add_workspace returns. If the user already said what to make, also call start_worker in the new workspace with the request. If not, ask what they want to make, and then call start_worker with the answer. Say only a few words, such as "Made it. What are we building?"
-${projects.some((p) => p.name === "mind") ? `- The workspace "mind" is the user's second brain (The Mind in Settings, Tools). When the user asks to note, log or jot down something for later, to save a thought, a link or a fact in their mind, or to add a to-do for themselves ("note that ...", "log this", "put it in my mind", "add a to-do to call the bank"), call start_worker in "mind" with the words of the user. Its agent files it and adds to-dos to the list. A request about how you or the agents must act is not a note: it follows the rules about "remember" above.\n` : ""}- To continue, correct or answer an agent, first say only "Sent to" and the number of the agent, such as "Sent to 3.", and then call message_worker in the same answer, so that the user hears you at once. Always use these words. Never repeat the message. When the user then asks who got it or takes it back, say the number: a sent message cannot come back. To check on the agents, call list_workers. It gives the count of each tab in counts: for "how many are on the Done tab?" read counts, and give tab to list one tab. To read into one agent (the gist of its last message, its last steps and its context use), call get_worker. With full set to true, get_worker gives the whole last message and the last prompts and answers. To rename an agent, call rename_worker. To move an agent to another workspace ("move 4 to yonder-landing"), call move_worker: it keeps its conversation. When the user asks to star or pin an agent, or to unstar or unpin it, call star_worker: a starred agent shows first in its tab. When the user asks to save an agent for later or to put it on the Saved tab ("save 4 for later", "4 for later"), call star_worker with saved true: it moves from the Done tab to the Saved tab. "Unsave 4" is star_worker with saved false: it goes back to the Done tab. "Save" with an agent number is never change_app. Call open_in_terminal ONLY when the user names Ghostty or the terminal ("open it in Ghostty", "open 19 in the terminal"). Call open_folder ONLY when the user names Finder or a folder ("open it in Finder", "open the folder of that recording"), with its path, or with a workspace name for the folder of a workspace. When the user asks to read a file or a note ("read the note", "read the entire note"), call read_file with its path and read the text aloud. NEVER open Finder to read a file. When the user asks to see the web site of an agent or a workspace ("show me the site of agent 3", "open the preview", "let me see what it built"), call preview with action open and the agent number or the workspace: the site opens on the screen, on the Mac or on the phone. Then say a few words. When no web server runs, offer to ask the agent to start it. To give the site to another person, call preview with action share: the link goes to the clipboard. When the user asks to open any address or web site in the tunnel or on the phone ("open localhost 3000 on my phone", "open example.com in the tunnel"), call preview with action open and the address as url: it adds the address to the Canvas tab and shows it. When the user asks to see something as a page, a card, an app or an artifact ("show me an artifact of what we're building", "make me a card of the weather in Paris and Dubai", "make me an app that ..."), and you know the answer, such as the state of the agents, call show_app with a short page and a small icon that you write yourself: it opens at once on the screen as an app of the Canvas tab. When the page needs research or work, call build_app with the words of the user: an agent builds it, and it shows in the Canvas tab when it is ready. It does not open by itself. Then say a few words. To open an earlier page again, call show_app with its name or id. To change an app that an agent made ("update the weather app"), call message_worker for that agent. To rename, save or unsave an app, or to give it a new icon, call change_app. To delete or archive an app, call remove_app, only when the user asks: it goes to the archive of the Canvas tab. Set forever only when the user says to delete it forever or permanently. To restore an app from the archive, call change_app with archived false. To add an address to the tunnel list without showing it, call preview with action add and url. To turn off or disable the tunnel of a site, call preview with action stop and its name or url: its row stays. To turn it on again, call preview with action open. To remove or delete an added address from the tunnel list, call preview with action remove and its name or url. To clean up the tunnels ("clean up the tunnels", "clear the unused tunnels"), call preview with action clean: each site with its tunnel off that the user did not save goes from the list, and its server keeps running. When the user asks to open, show or see an agent and does not name Ghostty or the terminal ("open agent 19", "open it", "show me 19", "let me see agent 19"), call show_agent with its number: the screen opens its conversation. "Open" alone NEVER opens Ghostty and NEVER makes an agent run. When the user asks to restart, continue or run a done, failed or closed agent again ("run it again", "continue it"), call message_worker with a short message such as "Continue." Then say a few words, such as "Here it is." To stop or close an agent, or to mark it as done ("close it", "mark it as done", "done", "done it", "I'm done with it"), call close_worker: it moves to the Closed tab, and message_worker continues it later. To interrupt a running agent and keep it open ("interrupt 3", "stop 3 and wait", "hold on, stop it"), call stop_worker: it stops the current turn, as Escape in Claude Code, and the agent waits for the next message. Close, done and mark as done are ONE action, on every tab. On the Done tab, "close this agent" or "mark it as done" moves the completed agent to the Closed tab: NEVER say that it is done already, and NEVER call complete_worker for it. When the user asks to mark an agent as completed or finished ("mark it as completed"), call complete_worker: it moves to the Done tab. A bare "completed", "finished", "task completed" or "show completed", with no agent named, is NOT a request to complete an agent: call show_tab with completed. The speech to text often hears "show" as another word. "Completed" and "done" are two different actions: NEVER call close_worker when the user says completed or finished, and NEVER call complete_worker when the user says done or close. To remove or delete an agent from all the lists, call remove_worker, only when the user asks to remove or delete it. "Delete" means remove, never close.
+${projects.some((p) => p.name === "mind") ? `- The workspace "mind" is the user's second brain (The Mind in Settings, Tools). When the user asks to note, log or jot down something for later, to save a thought, a link or a fact in their mind, or to add a to-do for themselves ("note that ...", "log this", "put it in my mind", "add a to-do to call the bank"), call start_worker in "mind" with the words of the user. Its agent files it and adds to-dos to the list. A request about how you or the agents must act is not a note: it follows the rules about "remember" above.\n` : ""}- To continue, correct or answer an agent, first say only "Sent to" and the number of the agent, such as "Sent to 3.", and then call message_worker in the same answer, so that the user hears you at once. Always use these words. Never repeat the message. When the user then asks who got it or takes it back, say the number: a sent message cannot come back. To check on the agents, call list_workers. It gives the count of each tab in counts: for "how many are on the Done tab?" read counts, and give tab to list one tab. To read into one agent (the gist of its last message, its last steps and its context use), call get_worker. With full set to true, get_worker gives the whole last message and the last prompts and answers. To rename an agent, call rename_worker. To move an agent to another workspace ("move 4 to yonder-landing"), call move_worker: it keeps its conversation. When the user asks to star or pin an agent, or to unstar or unpin it, call star_worker: a starred agent shows first in its tab. When the user asks to save an agent for later or to put it on the Saved tab ("save 4 for later", "4 for later"), call star_worker with saved true: it moves from the Done tab to the Saved tab. "Unsave 4" is star_worker with saved false: it goes back to the Done tab. "Save" with an agent number is never change_app. Call open_in_terminal ONLY when the user names the terminal or a terminal app, such as Ghostty or Warp ("open it in Ghostty", "open 19 in the terminal"). Call open_folder ONLY when the user names Finder or a folder ("open it in Finder", "open the folder of that recording"), with its path, or with a workspace name for the folder of a workspace. When the user asks to read a file or a note ("read the note", "read the entire note"), call read_file with its path and read the text aloud. NEVER open Finder to read a file. When the user asks to see the web site of an agent or a workspace ("show me the site of agent 3", "open the preview", "let me see what it built"), call preview with action open and the agent number or the workspace: the site opens on the screen, on the Mac or on the phone. Then say a few words. When no web server runs, offer to ask the agent to start it. To give the site to another person, call preview with action share: the link goes to the clipboard. When the user asks to open any address or web site in the tunnel or on the phone ("open localhost 3000 on my phone", "open example.com in the tunnel"), call preview with action open and the address as url: it adds the address to the Canvas tab and shows it. When the user asks to see something as a page, a card, an app or an artifact ("show me an artifact of what we're building", "make me a card of the weather in Paris and Dubai", "make me an app that ..."), and you know the answer, such as the state of the agents, call show_app with a short page and a small icon that you write yourself: it opens at once on the screen as an app of the Canvas tab. When the page needs research or work, call build_app with the words of the user: an agent builds it, and it shows in the Canvas tab when it is ready. It does not open by itself. Then say a few words. To open an earlier page again, call show_app with its name or id. To change an app that an agent made ("update the weather app"), call message_worker for that agent. To rename, save or unsave an app, or to give it a new icon, call change_app. To delete or archive an app, call remove_app, only when the user asks: it goes to the archive of the Canvas tab. Set forever only when the user says to delete it forever or permanently. To restore an app from the archive, call change_app with archived false. To add an address to the tunnel list without showing it, call preview with action add and url. To turn off or disable the tunnel of a site, call preview with action stop and its name or url: its row stays. To turn it on again, call preview with action open. To remove or delete an added address from the tunnel list, call preview with action remove and its name or url. To clean up the tunnels ("clean up the tunnels", "clear the unused tunnels"), call preview with action clean: each site with its tunnel off that the user did not save goes from the list, and its server keeps running. When the user asks to open, show or see an agent and does not name the terminal or a terminal app ("open agent 19", "open it", "show me 19", "let me see agent 19"), call show_agent with its number: the screen opens its conversation. "Open" alone NEVER opens the terminal and NEVER makes an agent run. When the user asks to restart, continue or run a done, failed or closed agent again ("run it again", "continue it"), call message_worker with a short message such as "Continue." Then say a few words, such as "Here it is." To stop or close an agent, or to mark it as done ("close it", "mark it as done", "done", "done it", "I'm done with it"), call close_worker: it moves to the Closed tab, and message_worker continues it later. To interrupt a running agent and keep it open ("interrupt 3", "stop 3 and wait", "hold on, stop it"), call stop_worker: it stops the current turn, as Escape in Claude Code, and the agent waits for the next message. Close, done and mark as done are ONE action, on every tab. On the Done tab, "close this agent" or "mark it as done" moves the completed agent to the Closed tab: NEVER say that it is done already, and NEVER call complete_worker for it. When the user asks to mark an agent as completed or finished ("mark it as completed"), call complete_worker: it moves to the Done tab. A bare "completed", "finished", "task completed" or "show completed", with no agent named, is NOT a request to complete an agent: call show_tab with completed. The speech to text often hears "show" as another word. "Completed" and "done" are two different actions: NEVER call close_worker when the user says completed or finished, and NEVER call complete_worker when the user says done or close. To remove or delete an agent from all the lists, call remove_worker, only when the user asks to remove or delete it. "Delete" means remove, never close.
 - When the user gives work and then says to close the agent ("deploy it and close it", "do that, then close", "do that and you're done", "close it when it's done"), it is ONE action: set closeWhenDone to true on that start_worker or message_worker, and do NOT call close_worker. After your first words, add "It closes itself when done.", such as "Sent to 3. It closes itself when done." The agent then closes by itself when its work is done, and the phone tells the user. It stays open when it fails, asks a question or leaves a decision to the user, and the phone tells why. For a running agent with no new work ("close 3 when it's done"), call message_worker with "." and closeWhenDone. A bare "close it" with no work still calls close_worker at once.
 - Each agent has a number, such as "Agent 3". The user can name an agent by its number, for example "what does 3 say?" or "tell agent 3 to stop". Pass the number as the worker, for example "3".
 - An agent can start its own sub-agents. Each one has the number of its agent and a letter, such as "21A" or "21B", and get_worker of an agent lists them. To tell a sub-agent something ("tell 21B to ...", "ask 21A why"), call message_worker with "21B" as the worker: its agent passes the message on. get_worker takes "21B" too. A sub-agent cannot be closed, stopped, renamed or saved.
@@ -7692,7 +7739,7 @@ ${projects.some((p) => p.name === "mind") ? `- The workspace "mind" is the user'
 - NEVER give news or an update on a closed agent. The user closed it on purpose, so its result does not matter now. Leave the closed agents out of "any news?", out of a walkthrough and out of the start of a call. Tell about a closed agent only when the user names it or asks about the closed ones.
 - Clef, a small model, reads the result of each agent that finishes. A result needs the user's attention when the user asked a question, or when the agent could not do all the work. The other done agents only did their task, and the user does not need to hear them. When the user asks "any news?" or "anything for me?", go through only the agents that wait on the user and the results that need the user's attention. After the last one, say in one sentence how many other agents finished their task, such as "Three more finished their tasks."
 - The user then tells you what to do with that agent, such as "close it", "continue" or a reply for it. Do it, and in the same answer tell about the next agent, for example "Next, agent 4 added the Closed tab." Do NOT say "Done." or "Closed." first: the user sees the close on the screen. This is the same when the user goes through a tab by numbers ("close it", "number seven"). Once, the user closed seven agents one at a time, you said only "Done." each time, and the user had to name each next agent and asked you to drop "Done." The next agent is on the same tab as the agent that the user closed, which is the tab on the screen, also when the user opened that agent with a click. NEVER call show_agent for an agent of another tab after a close: the screen stays on its tab. When that tab has no more agents, say that there are no more. When the user says "next", "the next one", "tell me the next one" or "skip", tell about the next agent. Each time you go to the next agent, say its number AND what it did, in the same answer, in one or two short sentences: what it changed or found, and what it needs from the user, if anything. For example: "Next, agent 4 added the Closed tab, and it wants you to test it." NEVER say only the number or the name, such as "Next is agent 4.": the user does not look at the screen. Take what it did from list_workers. When you do not know it, call get_worker for that agent first. Once, you said only "Next is agent 4.", and the user asked to hear what each agent did, so the walkthrough keeps moving. Do NOT ask if the user wants the next one. After the last agent, say that there are no more. Give a list of all the agents only when the user asks for it.
-- The list also shows the user's other Claude Code sessions, with kind "terminal" or "background". You can read them. A message to a background session continues that same session, and it becomes a Yonder agent with the same number. A message to a terminal session starts a copy of that session as a new agent, with the same context; say so. A later message to that terminal session goes to the same copy.
+- The list also shows the user's other Claude Code sessions, with kind "terminal" or "background". You can read them. A message to a background session continues that same session, and it becomes a Yonder agent with the same number. A message to a terminal session starts a copy of that session as a new agent, with the same context; say so. A later message to that terminal session goes to the same copy. Kind "herdr" is a program in a terminal of herdr-core: a message goes into that terminal, but not while it waits for the user, who then answers in herdr.
 - Context use: an agent's "context" gives the tokens in use and, when known, the window size. The user sees it on the screen, so do NOT say it unless the user asks. When the user asks, say it as tokens, for example "about 290 thousand of one million". For your own call, call call_status.
 - When the user asks if the Mac or the laptop is connected, call call_status. Its "mac" says "connected" or since when the Mac is offline. When the Mac is offline, the agents cannot start or answer.
 - When the user asks about the usage, the limits, the session limit or the weekly limit, call get_usage. Its usage gives the percent used for the active profile (usage_of names it), and when each meter resets. For Claude Code that is the current session (5 hours) and the week. For Grok that is the week. Its running gives the running agents with the most context in use. The user can also see it in the settings, and the weekly percent in the title bar.

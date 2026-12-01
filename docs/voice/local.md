@@ -17,13 +17,45 @@ cloud service:
 A video that you attach or record gets its words from `whisper-cli`
 (`brew install whisper-cpp`) on your computer.
 
+**Settings › Plugins › Whisper** installs `whisper-cli` and a Whisper
+model on the computer. Whisper then shows in **Settings › Voice › Speech
+to text**. It gives the words at the end of the dictation, not while you
+talk. A Claude call keeps the default model, because a call needs the
+words while you talk.
+
+On a Mac that runs Yonder from the source, `swift build -c release` in
+`src-tauri/parakeet` adds Parakeet to **Settings › Voice › Speech to
+text**.
+
+### Speech to text on the computer, for the phone
+
+On the phone, **Settings › Voice › Speech to text** can pick a model of
+the computer in place of **On the phone**. Then the phone makes no words
+itself. It sends the sound to the computer, also through the relay, and
+the computer sends back the text:
+
+- **Apple on the Mac:** the speech model of Apple on the paired Mac.
+- **Parakeet** and **Whisper:** when the computer has them.
+- **Soniox** and **Deepgram:** the computer sends the sound to the cloud
+  service, with the key in its `.env`.
+
+Each device keeps its own choice.
+
+## Walkie-talkie
+
+With **Settings › Voice › Walkie-talkie** on (`walkieTalkie` in
+`config.json`), you talk to an agent and hear its answer, with no call.
+Your words go to a whisper.cpp model on the computer, when `whisper-cli`
+is installed. **Speech model** (`speechModel`) is the path of the model
+file, and an empty field finds one. Without `whisper-cli`, the speech
+model of the computer makes the text.
+
 ## Local voice calls
 
-A full call with local speech to text and local text to speech is not
-built yet. The plan is a voice module that runs a local model for each
-step, such as Whisper or Parakeet to hear and Kokoro to talk, and calls
-the tools of the bridge as each voice module does. [Pipecat](pipecat.md)
-is the first candidate for it.
+The [Pipecat](pipecat.md) voice plugin keeps the sound on your computer:
+Parakeet hears, the Claude brain of Yonder thinks, and Kokoro speaks.
+Install it in Settings › Tools, then pick Pipecat in Settings › Voice ›
+Model.
 
-Until then, [your own system](custom.md) can do it: any local voice agent
+Also, [your own system](custom.md) can do it: any local voice agent
 that speaks MCP can drive Yonder.

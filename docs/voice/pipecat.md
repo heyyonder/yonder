@@ -1,18 +1,36 @@
 # Voice with Pipecat
 
-> [!NOTE]
-> Planned. This is not in the app yet.
-
 [Pipecat](https://github.com/pipecat-ai/pipecat) is an open-source Python
-framework for voice agents. It lets you mix the three steps of a call
-freely:
+framework for voice agents. The Pipecat call keeps the sound on your
+computer:
 
-- **Speech to text**, such as Deepgram, Soniox or a local Whisper.
-- **The LLM**, such as Claude, GPT or any model on OpenRouter.
-- **Text to speech**, such as Cartesia, Deepgram Aura or a local Kokoro.
+- **Hear:** the speech to text of the bridge, Parakeet by default.
+- **Think:** the brain of the Claude call, with the tools of Yonder.
+- **Speak:** Kokoro, on the CPU of your computer.
+- **Turns:** Silero VAD and Smart Turn v3 find the end of each turn from
+  the sound.
 
-A Pipecat voice module would give the tools of the bridge to its LLM and
-talk to you through the phone. Pipecat adds Python to the install, so it
-comes when people need a mix that the realtime models cannot give.
+Pipecat is a voice plugin: it is not part of Yonder, and you install it
+when you want it. Its code is in
+[heyyonder/pipecat-yonder](https://github.com/heyyonder/pipecat-yonder).
 
-To help build it, open an issue or a discussion first.
+## Set it up
+
+1. Open Settings › Tools, and tap Install on the Pipecat row. The install
+   gets uv when the computer has none, and the Python packages of Pipecat
+   (about 200 MB).
+2. Open Settings › Voice, and pick Pipecat in Model.
+3. In Brain, pick the model that thinks: Haiku answers sooner, and Opus
+   gives better answers. Sonnet is the default.
+4. Tap the call button.
+
+To change the voice or the speech to text, put `PIPECAT_VOICE` or
+`PIPECAT_STT` in `~/.config/yonder/.env`. The
+[README of the plugin](https://github.com/heyyonder/pipecat-yonder#settings)
+tells each value.
+
+## Make your own
+
+A voice plugin is a folder with a `voice.json`. You can change Pipecat, or
+write a plugin with another framework.
+[Voice plugins](../../plugins/README.md#voice-plugins) tells the format.

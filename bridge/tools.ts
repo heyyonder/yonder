@@ -5,7 +5,8 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { locate } from "./clis";
+import { MODELS } from "./recording";
+import { locate } from "./runtimes";
 // @ts-ignore: a text import, which tsc does not type.
 import KOKORO_MD from "../plugins/kokoro/skills/kokoro/SKILL.md" with { type: "text" };
 
@@ -21,7 +22,9 @@ type Tool = {
   about: string;
   url: string; // The page of the tool, under its row.
   bins: string[];
-  marker?: string; // A tool that is a folder, not a CLI: a file in the folder that shows that it is there. Then `bins` is empty.
+  marker?: string | (() => string); // A tool that is a folder, not a CLI: a file in the folder that shows that it is there. Then `bins` is empty.
+  project?: boolean; // The folder of the tool becomes a project after the install.
+  models?: string[]; // A tool that needs a model file next to its CLI: it is there only when one of these files is.
   // The skills that teach agents the tool: folders in the plugin of the tool, or in ~/.claude/skills when the user has
   // an own copy there. Any one of them counts. None: no skill.
   skills: string[];
@@ -47,6 +50,14 @@ const MIND_ZIP = "https://github.com/heyyonder/the-mind/archive/refs/heads/main"
 // (337 MB) from KOKORO, and the skill (plugins/kokoro/) tells agents where they are.
 const KOKORO = join(HOME, ".local/share/kokoro");
 const KOKORO_FILES = "https://github.com/nazdridoy/kokoro-tts/releases/download/v1.0.0";
+// Whisper: a speech to text model on this computer, for dictation and Walkie-talkie (bridge/dictate.ts). whisper-cli of
+// whisper.cpp, from Homebrew, runs the model. The model is large-v3-turbo, quantized to about 550 MB, in the first path of
+// MODELS. A model that another app downloaded counts too. A phone that picks Whisper sends its sound to this computer.
+// shortcut: the 5 minutes of `installTool` can end a slow download; the next tap starts it again.
+const WHISPER_MODEL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
+// Pipecat: the first voice plugin (bridge/voice-plugins.ts), from its own repository into the plugins of Yonder. uv
+// installs its Python packages (about 200 MB) at once, so the first call does not wait for them.
+const PIPECAT_ZIP = "https://github.com/heyyonder/pipecat-yonder/archive/refs/heads/main.tar.gz";
 export const TOOLS: Tool[] = [
   {
     id: "browser-harness",
@@ -94,22 +105,49 @@ export const TOOLS: Tool[] = [
     text: (KOKORO_MD as unknown as string).replaceAll("{kokoro}", KOKORO),
   },
   {
+    id: "whisper",
+    name: "Whisper",
+    about: "Turns your speech into text on this computer, also for the phone",
+    url: "https://github.com/ggml-org/whisper.cpp",
+    bins: ["whisper-cli"],
+    models: MODELS,
+    skills: [],
+    install: {
+      sh: `command -v whisper-cli >/dev/null || { command -v brew >/dev/null || { echo 'Whisper needs Homebrew, or whisper-cli of whisper.cpp' >&2; exit 1; }; brew install whisper-cpp; } && { ${MODELS.map((m) => `[ -s '${m}' ]`).join(" || ")} || { mkdir -p '${dirname(MODELS[0])}' && curl -fsSL ${WHISPER_MODEL} -o '${MODELS[0]}.part' && mv '${MODELS[0]}.part' '${MODELS[0]}'; }; }`,
+    },
+  },
+  {
     id: "the-mind",
     name: "The Mind",
     about: "A second brain that agents keep for you: notes, sources and to-dos",
     url: "https://github.com/heyyonder/the-mind",
     bins: [],
     marker: join(MIND, "MIND.md"),
+    project: true,
     skills: [],
     install: {
       sh: `[ -e '${MIND}' ] && { echo 'There is a folder at ${MIND} already' >&2; exit 1; }; t=$(mktemp -d) && curl -fsSL ${MIND_ZIP}.tar.gz | tar -xz -C "$t" && mv "$t/the-mind-main" '${MIND}' && (git -C '${MIND}' init -q 2>/dev/null || true)`,
       win: `if (Test-Path '${MIND}') { throw 'There is a folder at ${MIND} already' }; $t = Join-Path $env:TEMP "the-mind-$(Get-Random)"; iwr ${MIND_ZIP}.zip -OutFile "$t.zip"; Expand-Archive -Force "$t.zip" $t; Move-Item "$t\\the-mind-main" '${MIND}'; git -C '${MIND}' init -q`,
     },
   },
+  {
+    id: "pipecat",
+    name: "Pipecat",
+    about: "Voice calls with speech on this computer: Parakeet hears, Kokoro speaks",
+    url: "https://github.com/heyyonder/pipecat-yonder",
+    bins: [],
+    marker: () => join(PLUGINS, "pipecat", "voice.json"),
+    skills: [],
+    install: {
+      sh: `d="$YONDER_PLUGINS/pipecat"; [ -e "$d" ] && { echo "There is a folder at $d already" >&2; exit 1; }; command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh; t=$(mktemp -d) && curl -fsSL ${PIPECAT_ZIP} | tar -xz -C "$t" && mkdir -p "$YONDER_PLUGINS" && mv "$t/pipecat-yonder-main" "$d" && "$(command -v uv || echo "$HOME/.local/bin/uv")" sync --frozen --project "$d"`,
+    },
+  },
 ];
 
 const shown = () => TOOLS.filter((t) => !WINDOWS || t.install.win);
-const path = (t: Tool) => (t.marker ? (existsSync(t.marker) ? dirname(t.marker) : undefined) : t.bins.map(locate).find(Boolean));
+const markerOf = (t: Tool) => (typeof t.marker === "function" ? t.marker() : t.marker);
+const path = (t: Tool) =>
+  t.marker ? (existsSync(markerOf(t)!) ? dirname(markerOf(t)!) : undefined) : t.models && !t.models.some((m) => existsSync(m)) ? undefined : t.bins.map(locate).find(Boolean);
 const skilled = (t: Tool) =>
   !t.skills.length || t.skills.some((s) => existsSync(join(PLUGINS, t.id, "skills", s, "SKILL.md")) || existsSync(join(HOME, ".claude/skills", s, "SKILL.md")));
 
@@ -184,12 +222,12 @@ export function installTool(id: string, env: Record<string, string | undefined>,
         if (t.text) mkdirSync(join(PLUGINS, id, "skills", id), { recursive: true }), writeFileSync(join(PLUGINS, id, "skills", id, "SKILL.md"), t.text);
         if (t.skills.length) manifest(PLUGINS, id);
         // The template of The Mind has its skills in its own folder.
-        if (t.marker && MOVE) adoptTools(PLUGINS);
+        if (t.project && MOVE) adoptTools(PLUGINS);
       } catch (e) {
         err = (e as Error).message;
       }
     if (code !== 0 || !path(t) || !skilled(t)) errors[id] = (err.trim() || out.trim()).split("\n").pop()?.slice(-200) || `Exit ${code}`;
-    else if (t.marker) added?.(path(t)!);
+    else if (t.project) added?.(path(t)!);
     busy.delete(id);
   });
 }

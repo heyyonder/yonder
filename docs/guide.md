@@ -6,8 +6,9 @@ people who read, build or change the source.
 - To use the app, read the [user manual](manual/README.md).
 - To use Yonder from Claude or another MCP client, read
   [The MCP server](mcp.md).
-- For the details of one part, read its file in [the wiki](wiki/index.md),
-  or the code. The code is the source of truth.
+- For the decisions and the limits of one part, read its file in
+  [the wiki](wiki/index.md). For the details, read the code. The code is
+  the source of truth.
 
 ## The big picture
 
@@ -76,18 +77,18 @@ flowchart LR
 
 ## The parts
 
-Each part has a page for users, a file in the wiki that tells how it works
-now, and its code.
+Each part has a page for users, a file in the wiki with its decisions and
+its limits, and its code.
 
-| Part | For users | How it works | Code |
+| Part | For users | Decisions and limits | Code |
 |---|---|---|---|
-| Agents and CLIs | [Agents](manual/agents.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts), [`bridge/clis.ts`](../bridge/clis.ts) |
+| Agents and CLIs | [Agents](manual/agents.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts), [`bridge/runtimes/`](../bridge/runtimes/) |
 | Workspaces | [Workspaces](manual/workspaces.md) | [workspaces](wiki/workspaces.md) | [`bridge/main.ts`](../bridge/main.ts) |
 | Profiles | [Profiles](manual/profiles.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts) |
 | Environments and people | [Computers](manual/computers.md), [People](manual/people.md) | [phone](wiki/phone.md), [workers](wiki/workers.md) | [`src/elsewhere.ts`](../src/elsewhere.ts), [`bridge/people.ts`](../bridge/people.ts) |
 | The phone, the relay and the encryption | [Getting started](manual/getting-started.md) | [phone](wiki/phone.md) | [`src/link.ts`](../src/link.ts), [`bridge/relay.ts`](../bridge/relay.ts), [`relay/`](../relay/README.md) |
 | The MCP server | [The MCP server](mcp.md) | [bridge](wiki/bridge.md) | [`bridge/main.ts`](../bridge/main.ts) |
-| Voice calls | [Voice](voice/README.md) | [voice-agent](wiki/voice-agent.md) | [`src/voice.ts`](../src/voice.ts) |
+| Voice calls | [Voice](voice/README.md) | [voice-agent](wiki/voice-agent.md) | [`src/voice.ts`](../src/voice.ts), [`bridge/voice-plugins.ts`](../bridge/voice-plugins.ts) |
 | Themes and screens | [Look and themes](manual/themes.md) | [screens](wiki/screens.md) | [`themes/`](../themes/README.md), [`bridge/ui.ts`](../bridge/ui.ts) |
 | Plugins | [`plugins/README.md`](../plugins/README.md) | [workers](wiki/workers.md) | [`plugins/yonder/`](../plugins/yonder/), [`bridge/mod.ts`](../bridge/mod.ts) |
 | Schedules and triggers | [Schedules and triggers](manual/automation.md) | [workers](wiki/workers.md) | [`bridge/main.ts`](../bridge/main.ts) |
@@ -135,7 +136,7 @@ they host the one React app on each platform.
 | [`themes/`](../themes/), [`plugins/`](../plugins/) | The built-in themes, and Yonder's own plugin. |
 | [`updates/`](../updates/) | The update server. |
 | [`site/`](../site/) | The facts for yonder.so, such as the FAQ. |
-| [`docs/`](./) | These docs, and the wiki. |
+| [`docs/`](./) | These docs, and the wiki of the decisions. |
 
 ## Develop
 
@@ -151,6 +152,7 @@ for a change are in [CLAUDE.md](../CLAUDE.md).
 | `bun run check-bridge` | Starts a bridge on a free port, and checks that it serves its tools. It starts no agents. |
 | `bun run check-relay` | Checks the relay, the pairing and a fake phone from end to end. |
 | `bun run check-docs` | Checks that each link and each path in the docs points at a real file. |
+| `bun run check-panel` | Checks how the bridge reads a panel of Claude Code, such as `/mcp`, from a screen. |
 | `bun run sim`, `bun run emu` | Open the phone app in the iOS simulator or the Android emulator. |
 | `bun run test` | Checks a running bridge from end to end with real agents. |
 

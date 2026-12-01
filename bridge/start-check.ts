@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SAMPLES } from "./ui";
 import { make } from "./link";
+import { marketList } from "./fixtures/marketplace";
 
 function assert(ok: unknown, what: string) {
   if (!ok) throw new Error(`FAIL: ${what}`);
@@ -84,9 +85,11 @@ mkdirSync(pictures, { recursive: true });
 writeFileSync(join(pictures, "old.png"), "");
 writeFileSync(join(pictures, "new.png"), "");
 utimesSync(join(pictures, "old.png"), new Date(Date.now() - 40 * 86_400_000), new Date(Date.now() - 40 * 86_400_000));
+// The list of the Marketplace comes from this server in place of yonder.so (YONDER_SITE), so the check needs no network.
+const site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => (new URL(req.url).pathname === "/api/marketplace/" ? Response.json(marketList()) : new Response("", { status: 404 })) });
 // With no CLAUDE_CONFIG_DIR of the agent that runs the check, the bridge writes the settings of Claude Code in the test home.
 const { CLAUDE_CONFIG_DIR: _, ...parent } = process.env;
-const bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env: { ...parent, HOME: home, YONDER_PORT: String(PORT), YONDER_OWNER_CHECK: "no", PATH: `${join(home, ".local/bin")}:${parent.PATH}` }, stdout: "inherit", stderr: "inherit" });
+const bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env: { ...parent, HOME: home, YONDER_PORT: String(PORT), YONDER_OWNER_CHECK: "no", YONDER_SITE: `http://127.0.0.1:${site.port}`, PATH: `${join(home, ".local/bin")}:${parent.PATH}` }, stdout: "inherit", stderr: "inherit" });
 
 try {
   let up = false;
@@ -121,6 +124,13 @@ try {
   };
   const tools = (await client.listTools()).tools.map((t) => t.name);
   assert(["start_worker", "message_worker", "list_workers", "get_worker", "close_worker", "list_workspaces", "get_usage"].every((t) => tools.includes(t)), `lists ${tools.length} tools`);
+  // about_yonder gives a page of the user manual (bridge/manual.ts), and names the topics for a topic that it does not have.
+  const about = async (topic: string) => ((await client.callTool({ name: "about_yonder", arguments: { topic } })).content as { text: string }[])[0].text;
+  assert((await about("workspaces")).includes('"workspaces"'), "about_yonder gives the manual page of the workspaces, with the format of config.json");
+  const setup = await about("setup");
+  assert(["macOS", "Windows", "Linux", "iPhone", "Android"].every((p) => setup.includes(`# Set up Yonder on ${p === "iPhone" ? "the iPhone" : p}`)), "about_yonder gives the setup page of each platform for the topic setup");
+  const none = await about("constructor");
+  assert(none.includes('has no topic "constructor"') && none.includes("`agents`"), "about_yonder names its topics for a topic that it does not have");
   const whole = await call("list_workers", { full: true });
   assert(Array.isArray(whole), "list_workers answers with a list");
   // With no arguments, the counts of the tabs and a short list, small enough for a voice call.
@@ -241,13 +251,18 @@ try {
   assert(linkSheet.ok && JSON.parse(linkText).folder === LINKS && JSON.parse(linkText).prompt === "Say hello." && !linkText.includes(LINK_KEY), "/link gives the sheet of a signed link, with no key");
   assert((await link("/link", good.replace(/sig=[0-9a-f]+/, `sig=${"0".repeat(64)}`))).status === 403, "/link refuses a bad signature");
   assert((await link("/link/start", make(LINK_KEY, "site.example", LINKS, "Link task", "Say hello."))).status === 403, "/link/start refuses a link with no open sheet");
+  // The page gives each link that it does not handle itself, so the bridge tells a link that is no task link (404) from
+  // a task link that it refuses (403), and an issue link needs no newer screen.
+  const issueSheet = await link("/link", `yonder://issue?url=${encodeURIComponent("https://github.com/heyyonder/yonder/issues/34")}`).then((r) => r.json());
+  assert(issueSheet.name === "Issue 34" && issueSheet.signed === false, "/link gives the sheet of an issue link");
+  assert((await link("/link", "yonder://later?x=1")).status === 404 && (await link("/link", "yonder://issue?url=https%3A%2F%2Fexample.com")).status === 403, "/link answers 404 for a link that is no task link, and 403 for a task link that it refuses");
 
-  // The call key and the bar module of Omarchy (omarchy/yonder).
+  // The bar module of Omarchy and the count of windows of `yonder open` (omarchy/yonder).
   const status = await fetch(`http://127.0.0.1:${PORT}/status`).then((r) => r.json());
   assert(typeof status.text === "string" && status.class === "", "/status gives the text of the bar, with no call");
-  const windows = await fetch(`http://127.0.0.1:${PORT}/call`, { method: "POST" }).then((r) => r.json());
+  const windows = await fetch(`http://127.0.0.1:${PORT}/call`).then((r) => r.json());
   assert(windows.windows === 0, "/call counts the open windows of the app");
-  // Two windows listen on /events. The call key reaches only the newer one, so two windows never start two calls.
+  // Each window keeps /events open while it is open.
   const count = async (n: number) => {
     for (let i = 0; i < 50 && (await fetch(`http://127.0.0.1:${PORT}/call`).then((r) => r.json())).windows !== n; i++) await Bun.sleep(20);
   };
@@ -256,11 +271,7 @@ try {
   await count(1);
   const newer = listen();
   await count(2);
-  await fetch(`http://127.0.0.1:${PORT}/call`, { method: "POST" });
-  const heard = (reader: Promise<ReadableStreamDefaultReader<Uint8Array>>) =>
-    Promise.race([reader.then((r) => r.read()).then(({ value }) => new TextDecoder().decode(value)), Bun.sleep(500).then(() => "")]);
-  const [a, b] = await Promise.all([heard(older), heard(newer)]);
-  assert(a === "" && b.includes("toggle-call"), "/call starts or ends the call in the newest window only");
+  assert((await fetch(`http://127.0.0.1:${PORT}/call`).then((r) => r.json())).windows === 2, "/call counts each open window");
   for (const reader of [older, newer]) (await reader).cancel();
 
   // The version "3.0.N" (version.ts), and the commit count N alone for an older screen.
@@ -644,6 +655,20 @@ try {
   assert((await setting("advisorModel", false).then((r) => r.json())).values.advisorModel === false && !("advisorModel" in claudeSettings()), "/settings turns off the advisor of Claude Code");
   await call("customize", { action: "reset" });
   assert(phoneJson().ui === undefined, "customize goes back to the default screen");
+  // The Marketplace (bridge/marketplace.ts): the path of the screen and the tool of the agents read the same list. A
+  // built-in theme installs with no download, and `use` shows it as customize does.
+  const shop = await fetch(`http://127.0.0.1:${PORT}/marketplace`).then((r) => r.json());
+  assert(shop.entries.length === Object.keys(SAMPLES).length && shop.here["heyyonder/terminal"] === "terminal", "/marketplace gives the themes of the list, with no entry of an unknown kind");
+  const post = (install: string) => fetch(`http://127.0.0.1:${PORT}/marketplace`, { method: "POST", body: JSON.stringify({ install }) });
+  assert((await post("heyyonder/terminal").then((r) => r.json())).screen === "terminal" && (await post("heyyonder/chime")).status === 400, "/marketplace installs a theme, and refuses an entry that the list does not have");
+  assert(phoneJson().ui === undefined, "an install does not change the screen");
+  const found = await call("marketplace", { action: "search", query: "terminal" });
+  assert(found.length === 1 && found[0].id === "heyyonder/terminal" && found[0].installed === true, "marketplace searches the list");
+  assert((await call("marketplace", { action: "show", entry: "heyyonder/terminal" })).theme.builtin === "terminal", "marketplace shows one entry");
+  assert((await call("marketplace", { action: "install", entry: "heyyonder/terminal" })).screen === "terminal", "marketplace installs a checked theme");
+  await client.callTool({ name: "marketplace", arguments: { action: "use", entry: "heyyonder/terminal" } });
+  assert(phoneJson().ui === "terminal", "marketplace uses a theme, as customize does");
+  await call("customize", { action: "reset" });
 
   // 1Password for the agents (bridge/vault.ts). An agent gets the tools, the voice does not, and only a phone can give
   // the token or a yes. The fake items keep the check away from 1Password.
@@ -671,6 +696,7 @@ try {
   await born.close();
   await client.close();
 } finally {
+  site.stop(true);
   bridge.kill();
   await bridge.exited;
   rmSync(home, { recursive: true, force: true });

@@ -24,7 +24,6 @@ the window is a panel under the bar, in the colors of your Omarchy theme.
 The installer also adds the Yonder widget to the bar:
 
 - Left click shows or hides the Yonder panel.
-- Right click starts or ends a call.
 - Middle click shows the QR code that pairs a phone.
 
 The widget is an Omarchy plugin. It is only the bar part of the app, and
@@ -44,8 +43,13 @@ Claude Code, Hermes or another CLI from the Agents tab of the phone.
 - The bridge runs as the user service `yonder.service`. On a server, it
   starts at boot and keeps running after you log out
   (`loginctl enable-linger`).
-- Yonder updates itself each hour when no call is live. It installs only an
-  update that the release key signed.
+- Each hour, Yonder looks for a new version. It does not install it by
+  itself. **Settings › General** then says that the version is ready:
+  click **Update** there, or run `yonder update`. The **Update** button
+  installs only an update that the release key signed.
+- To stay on one build, type its number in **Settings › General ›
+  Build**, such as 1390. Clear the field to get each new build again.
+  `yonder update` always installs the newest version.
 - Dictation uses Voxtype. The installer installs it when it is missing.
 
 ## The `yonder` command
