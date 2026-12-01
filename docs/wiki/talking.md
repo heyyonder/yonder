@@ -843,6 +843,19 @@
   of the audio is done. Its level stays at 0.2 through both notes and
   then fades in 0.4 s, so the second note is heard too. The dictation
   sets the audio session of iOS to `play-and-record`, as a call does.
+  Each end tone of the page writes its cause to `call.log` ("chime
+  down: ..."). The notch helper plays its own end tone
+  (`src-tauri/wake/main.swift`), which `call.log` does not show.
+- **A new dictation microphone on the Mac is quiet for about 5.5 s.**
+  WebKit opens a microphone with echo cancellation off at about 30 dB
+  under its true level, then switches to the true level about 5.5 s
+  later. Native capture (`AVAudioEngine`) has no such gap, and no
+  constraint of `getUserMedia` removes it. Echo cancellation on gives
+  2.25 s of zeros instead, which is worse. The words in the gap still
+  reach the speech model, but the orb barely moves, and the "levels" of
+  `call.log` fall under the floor of the room. A dictation that takes
+  the microphone that the last one kept open (`MAC_LINGER_MS`) has no
+  gap.
 - **A media pause stops the call:** during a call, Yonder's page is the
   "Now Playing" app of macOS (`com.apple.WebKit.GPU`, playing). A media
   pause then suspends the AudioContext of the call, and the microphone

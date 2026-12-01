@@ -48,7 +48,7 @@ import { attach as attachApi, changed as apiChanged, ownerName, yonder } from ".
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
-import { bridgeToken, chime, hasVoiceKey, locate, openMic, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
+import { bridgeToken, chime, hasVoiceKey, locate, log, openMic, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
 import { abilityNames, runAbility } from "./abilities";
 import { NewTaskHost } from "./NewTask";
 
@@ -1565,7 +1565,7 @@ export function App() {
         callRef.current = null;
         setMuted(false);
         setPhase("idle");
-        chime(false);
+        chime(false, undefined, `the call ended${reason ? `: ${reason}` : ""}`);
         // A call that lost the network after 20 s starts again once a minute at most, so a walk does not end in
         // silence: about 3% of calls end with code 1006. A second drop within the minute shows the error.
         // shortcut: matches the words of the error in startCall; give onEnd a code if those words change.
@@ -6618,7 +6618,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
       if ((e.key !== "Enter" && e.key !== "Escape") || (e.target as Element).closest?.(".menu-layer")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Escape") (cancel(), chime(false), on.current.onDrop());
+      if (e.key === "Escape") (cancel(), chime(false, undefined, "Escape in the talk view"), on.current.onDrop());
       else if (phase === "on") stop();
     };
     window.addEventListener("keydown", key, true);
@@ -6658,7 +6658,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
   }, []);
   useEffect(() => void (calling && cancel()), [calling]);
   // A back or the Cancel button closes the view while the microphone is on: the end chime of a call plays.
-  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false))), []);
+  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false, undefined, "the talk view closed while it listened"))), []);
   return { phase, away, levels, start, stop };
 }
 
