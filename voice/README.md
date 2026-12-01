@@ -13,6 +13,6 @@ The other setups (Grok, OpenAI, ElevenLabs and Claude) are still in
 `src/voice.ts`, `src/brain.ts` and `bridge/`. Each one moves here as its
 own folder later.
 
-The user picks a setup in Settings › Voice › Model, and the call button
+The user picks a setup in Settings › Voice › Voice model, and the call button
 of the phone uses it. The user docs are in
 [`docs/voice/`](../docs/voice/README.md).

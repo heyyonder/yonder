@@ -1,8 +1,10 @@
 {
   "id": "agents",
-  "name": "Profiles",
+  "name": "Runtimes",
   "icon": "cpu",
+  "group": 1,
   "settings": [
+    {"key": "defaultProfile", "control": "custom", "component": "defaultProfile", "label": "Default profile", "words": "default profile new tasks cli"},
     {"key": "mode", "type": "enum", "default": "bypassPermissions", "label": "Permissions", "store": "config", "control": "custom", "component": "mode", "options": [{"value": "bypassPermissions", "label": "Bypass permissions"}, {"value": "auto", "label": "Auto mode"}, {"value": "acceptEdits", "label": "Accept edits"}]},
     {"key": "defaultModel", "type": "string", "default": "auto", "label": "Default model", "store": "config", "control": "custom", "component": "model", "sync": true},
     {"key": "models", "type": "list", "default": ["haiku", "fable"], "label": "Models", "store": "config", "control": "custom", "component": "range", "sync": true},

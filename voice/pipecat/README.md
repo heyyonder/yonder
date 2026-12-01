@@ -2,7 +2,7 @@
 
 A voice call with local speech, built on
 [Pipecat](https://github.com/pipecat-ai/pipecat) 1.17. Pick Pipecat in
-Settings › Voice › Model, then start a call from the phone.
+Settings › Voice › Voice model, then start a call from the phone.
 
 To test a change to the pipeline at the Mac, use the phone button at the
 top right of the Mac app. It shows only for a super user of yonder.so on

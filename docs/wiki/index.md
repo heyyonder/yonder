@@ -27,6 +27,7 @@ Each file has the same form: where the code is, then one bullet for each decisio
   the phone.
 - [screens](screens.md): Screens and styles. The default screen, the gallery of screens and the screen that an agent
   builds.
+- [settings](settings.md): Settings. The sections, the words, the place of each row, the account and the two backups.
 - [carplay](carplay.md): CarPlay. The car mode of the phone app.
 - [watch](watch.md): Apple Watch. The watch app: a Talk button, the call and the list of the agents.
 - [apps](apps.md): Apps. The Canvas tab: the pages, the sites and the approvals that the agents make.
