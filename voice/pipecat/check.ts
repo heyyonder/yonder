@@ -38,10 +38,16 @@ const QUESTION = "I want to know a few things about the work of today, so please
 const NEWS =
   `[Yonder app] News while nobody spoke:\n- Agent 99 "Check" in Test: waits for the user's reply.\n` +
   `In one short sentence, only name the agent and say that it needs the user, for example "Agent 99 in Test needs your attention." Do NOT ask a question and give no details.`;
+// The second turn ends the call: the bot says goodbye, sends hangup and stops (YONDER-1K).
+const BYE = "Thanks, that is all. Please end the call now.";
 const file = join(tmpdir(), "pipecat-check.wav");
-Bun.spawnSync(["say", "-o", file, `--data-format=LEI16@${RATE}`, QUESTION]);
-const wav = readFileSync(file);
-const speech = new Int16Array(wav.buffer.slice(wav.byteOffset + wav.indexOf("data") + 8, wav.byteOffset + wav.length));
+const record = (text: string) => {
+  Bun.spawnSync(["say", "-o", file, `--data-format=LEI16@${RATE}`, text]);
+  const wav = readFileSync(file);
+  return new Int16Array(wav.buffer.slice(wav.byteOffset + wav.indexOf("data") + 8, wav.byteOffset + wav.length));
+};
+const speech = record(QUESTION);
+const bye = record(BYE);
 
 const call = String(Date.now());
 const ok = async (r: Response) => (r.ok ? r : Promise.reject(new Error((await r.text()) || `status ${r.status}`)));
@@ -62,6 +68,7 @@ let audio = 0;
 let firstAudio = 0;
 let playUntil = 0;
 let failed = "";
+let hungUp = 0;
 const c = pipecatCall({
   rate: RATE,
   send: (pcm) => fetch(`${BRIDGE}/pipecat?call=${call}`, { method: "POST", body: pcm }).then(ok),
@@ -80,7 +87,7 @@ const c = pipecatCall({
   note: (e) => e.type === "tool" && console.log(`${at()}  tool: ${e.text}`),
   log: (text) => console.log(`${at()}  ${text}`),
   app: (name) => console.log(`${at()}  app: ${name}`),
-  hangUp: () => console.log(`${at()}  hang up`),
+  hangUp: () => ((hungUp = performance.now()), console.log(`${at()}  hang up`)),
   fail: (message) => ((failed = message), console.log(`${at()}  FAIL: ${message}`)),
 });
 
@@ -102,15 +109,30 @@ for (let i = 0; i < 600 && !failed; i++) {
   if (audio && spoken.some((t) => /99/.test(t)) && performance.now() > playUntil + 1000) break;
   await Bun.sleep(100);
 }
+
+// The goodbye, then silence. The call must end with hangup and no error, also after the bot stopped: before the fix the
+// next poll failed with "This Pipecat call has ended.".
+console.log(`${at()}  USER SAID: ${BYE}`);
+const byeFrames: Int16Array[] = [];
+for (let i = 0; i < bye.length; i += FRAME) byeFrames.push(new Int16Array(bye.subarray(i, i + FRAME)));
+for (let i = 0; i < 300 && !failed && !(hungUp && performance.now() > hungUp + 3000); i++) {
+  c.frame(byeFrames[i] ?? new Int16Array(FRAME));
+  await Bun.sleep(100);
+}
 c.end();
+await Bun.sleep(500);
+// A late POST of sound after the end must not start a second bot.
+const late = await fetch(`${BRIDGE}/pipecat?call=${call}`, { method: "POST", body: new Int16Array(1600) });
+console.log(`${at()}  late sound: status ${late.status}`);
 
 const wait = firstAudio && saidAt ? ((firstAudio - saidAt) / 1000).toFixed(2) : "none";
 console.log(`\nfirst sound ${wait} s after the end of the question, ${(audio / 48000).toFixed(1)} s of sound`);
 const news = spoken.findIndex((t) => /99/.test(t));
 if (overUser) console.log("the bot spoke over the user");
 if (news < 0) console.log("the bot never gave the news");
+if (!hungUp) console.log("no hangup after the goodbye");
 // The news comes after the answer to the question, not before it.
-const pass = !failed && heard.some((t) => /agents/i.test(t)) && news > 0 && audio > 0 && !overUser;
+const pass = !failed && heard.some((t) => /agents/i.test(t)) && news > 0 && audio > 0 && !overUser && !!hungUp && late.status === 410;
 console.log(pass ? "PASS" : "FAIL");
 if (!pass) console.log(readFileSync(join(config, "pipecat.log"), "utf8").split("\n").slice(-60).join("\n"));
 process.exit(pass ? 0 : 1);
