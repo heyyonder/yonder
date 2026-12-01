@@ -22,6 +22,13 @@ rest with you.
 The code works one time, for 5 minutes. The phone and the computer now
 trust only each other.
 
+Want to look around first? Tap **Try the demo** on the pairing screen of
+the phone or on the first screen of the computer. The demo is the whole
+app with sample agents, and nothing runs. On the **Pick a look** step,
+**Try the demo** shows the demo in the look that you picked. Tap
+**Leave** to go back to where you were. Later, open the demo from
+**Settings › Appearance › Try the demo**.
+
 ## 3. Start your first agent
 
 1. Tap the **+** button, or say the task in the notch of the Mac (tap the
