@@ -113,9 +113,12 @@ try {
   await click(".row.nav", "Voice");
   const STT_SELECT = `[...document.querySelectorAll('.native-select')].find((l) => l.dataset.dropdown?.includes('"mac"'))`;
   await until(`!!${STT_SELECT}`, "Speech to text offers Apple on the Mac");
-  const labels: string[] = await page(`JSON.parse(${STT_SELECT}.dataset.dropdown).map((o) => o.label)`);
-  if (labels[0] !== "On the phone") throw new Error(`FAIL: the first choice is ${labels[0]}`);
-  console.log(`ok: the choices of the phone: ${labels.join(", ")}`);
+  // The test bridge has no Parakeet, no whisper model and no key of the cloud, so the phone offers only these two.
+  const labels = () => page(`JSON.parse(${STT_SELECT}.dataset.dropdown).map((o) => o.label).join(", ")`);
+  await until(async () => (await labels()) === "On the phone, Apple on the Mac", "the phone offers only On the phone and Apple on the Mac", 10_000).catch(async (e) => {
+    console.log(`the choices: ${await labels()}; hasVoiceKey("soniox"): ${await page("import('/src/voice.ts').then((v) => v.hasVoiceKey('soniox'))")}`);
+    throw e;
+  });
   // A pick in the native select, as the menu of iOS does it.
   await page(`(() => { const s = ${STT_SELECT}.querySelector('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'mac'); s.dispatchEvent(new Event('change', { bubbles: true })); return true })()`);
   await until("localStorage.getItem('stt') === 'mac'", "the phone keeps Apple on the Mac");

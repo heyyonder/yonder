@@ -1968,13 +1968,13 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             has its helper, whisper.cpp, or a model of the cloud whose key is in .env. `parakeet` in `keys` stands for the
             three Parakeet models. Apple is "apple" in the dropdown, because a menu item with an empty value is no choice.
             On the phone, the empty choice is the recognizer of the phone, and each other choice sends the sound to the
-            computer. "mac" is only for the phone: on the Mac it is the empty choice. */}
+            computer. "mac" is only for the phone: on the Mac, which gets it through phone.json, it shows as Apple. */}
         <h2 className="page-section">Speech to text</h2>
         <div className="group">
           <div className="row">
             <span>Model</span>
             <Dropdown
-              value={sttModel || "apple"}
+              value={!sttModel || (sttModel === "mac" && !phone) ? "apple" : sttModel}
               onChange={(m) => chooseStt(m === "apple" ? "" : m)}
               options={Object.entries(STT)
                 .filter(([value]) => !value || ((phone || value !== "mac") && hasVoiceKey(value.split("-")[0])))
