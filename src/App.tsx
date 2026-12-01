@@ -1196,8 +1196,13 @@ export function App() {
 
   // The sound of an agent that ends its turn (src/sounds.ts), while the app is in front and no call runs: `ask` when it
   // needs the user, else `finish`. Both are Off by default. The first poll plays nothing, and one poll plays one sound.
+  // A poll more than 15 seconds after the last one, such as when the phone comes back to the front, plays nothing: its
+  // turns ended while the app was away.
   const turns = useRef(new Map<string, Status>());
+  const turnPoll = useRef(0);
   const turnSound = (list: Worker[]) => {
+    const fresh = Date.now() - turnPoll.current < 15_000;
+    turnPoll.current = Date.now();
     let sound: "ask" | "finish" | undefined;
     for (const w of list) {
       if (w.kind || w.parent) continue;
@@ -1205,7 +1210,7 @@ export function App() {
       turns.current.set(w.id, w.status);
       if (was === "running" && w.status !== "running" && w.status !== "closed") sound = needsYou(w) ? "ask" : sound ?? "finish";
     }
-    if (sound && !callRef.current && document.visibilityState === "visible") play(sound);
+    if (sound && fresh && !callRef.current && document.visibilityState === "visible") play(sound);
   };
 
   // After a long silence with no other news, Grok asks one time if it can close the agents that finished

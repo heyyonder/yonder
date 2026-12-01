@@ -76,7 +76,7 @@ export const soundPacks = () => [...Object.values(BUILTIN), ...savedPacks];
 export const loadSoundPacks = () =>
   bridgeFetch("/sounds")
     .then((r) => (r.ok ? r.json() : Promise.reject()))
-    .then((r: { packs?: Pack[] }) => (localStorage.setItem("soundPacks", JSON.stringify((savedPacks = r.packs ?? []))), soundPacks()))
+    .then((r: { packs?: Pack[] }) => (localStorage.setItem("soundPacks", JSON.stringify((savedPacks = r.packs ?? []))), warmSounds(), soundPacks()))
     .catch(() => soundPacks());
 // The path of the file that plays an event, or nothing for Off. The bridge serves each file at /sounds/<pack>/<file>.
 export const soundPath = (event: SoundEvent, value = localStorage.getItem(`sound.${event}`)) => {
@@ -117,14 +117,15 @@ export const play = (event: SoundEvent) => {
   const path = soundPath(event);
   if (path) playSound(path);
 };
-// The sounds of the choice decode at the start, so the first play starts at the tap. A file of the bridge waits for the
-// rest of this file.
-setTimeout(() => {
+// The sounds of the choice decode at the start, and again after each change of the choice or of the packs, so a play
+// starts at once, also the start tone of a dictation. A file of the bridge waits for the rest of this file.
+export function warmSounds() {
   for (const e of EVENTS) {
     const path = soundPath(e.id);
     if (path) void soundBuffer(path);
   }
-});
+}
+setTimeout(warmSounds);
 // The spoken brief of the listen button of a conversation (src/App.tsx) plays on the same AudioContext. `holdAudio`
 // runs in the tap, because iOS starts sound only in a tap, and the brief comes from the bridge a moment later. It
 // returns the release. The brief plays with the silent switch on, and the side buttons change its volume.

@@ -1,4 +1,4 @@
-import { bridgeFetch, isPaired, phone, setPush } from "./bridge";
+import { bridgeFetch, isPaired, phone, setPush, warmSounds } from "./bridge";
 import { loadPairing, loadPairings, pickMac, switchPairing } from "./link";
 import { SOUND_KEYS } from "./sounds";
 
@@ -65,7 +65,7 @@ async function sync() {
   }
   const next = Object.keys(patch).length ? await post(patch) : file;
   localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, norm(next[k])]))));
-  if (changed) apply();
+  if (changed) (warmSounds(), apply());
 }
 
 // The Mac window follows `ui` and the sounds of the file, so that `customize` or `marketplace` with `use` of an agent also
@@ -88,7 +88,7 @@ async function follow() {
     value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
     changed = true;
   }
-  if (changed) apply();
+  if (changed) (warmSounds(), apply());
 }
 
 // Syncs now, or once more after the sync that runs. `onChange` applies the values that came from the file.

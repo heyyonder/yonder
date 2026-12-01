@@ -196,8 +196,12 @@ try {
   await until(async () => (await text(page, ".keep-bar")).includes("Keep Yonder?") && (await sounds(page))["sound.done"] === "yonder", "Install of the built-in pack uses it with Keep");
   await page.locator(".keep-bar button", { hasText: "Back" }).click();
   await until(async () => (await sounds(page))["sound.done"] === "bells" && (await page.locator(".keep-bar").count()) === 0, "Back goes back to the sounds before");
-  // Settings › Sounds offers the new pack, and the file comes from the bridge.
+  // A close of the page with no answer goes back too.
+  await page.locator(".market-card").first().locator(".market-get").click();
+  await until(async () => (await sounds(page))["sound.done"] === "yonder", "Install of the built-in pack again");
   await page.locator(".page-back").last().click();
+  await until(async () => (await sounds(page))["sound.done"] === "bells" && (await page.locator(".keep-bar").count()) === 0, "a close of the page with no answer goes back to the sounds before");
+  // Settings › Sounds offers the new pack, and the file comes from the bridge.
   await page.getByRole("button", { name: "Settings", exact: true }).first().click();
   await page.locator(".group .row.nav", { hasText: "Sounds" }).click();
   await until(async () => (await soundRows()).startsWith("New agentBells|Voice noteBells|DoneBells|FinishedOff"), "Settings › Sounds shows the pack in use");
@@ -207,6 +211,21 @@ try {
   await page.locator(".settings-panel .group .row", { hasText: "Finished" }).locator(".select").click();
   await page.locator(".select-menu .menu-item", { hasText: "Bells" }).click();
   await until(async () => (await sounds(page))["sound.finish"] === "bells" && (await played(page)).length === now + 2, "a pick in the dropdown plays the new sound");
+  // The start tone of a call plays the file of the choice on the AudioContext of the call, and nothing with Off.
+  const tones = await page.evaluate(async () => {
+    const w = window as unknown as { __played: number[] };
+    const V = await import("/src/voice.ts" as string);
+    const n = w.__played.length;
+    const ctx = new AudioContext();
+    V.chime(true, ctx);
+    await new Promise((r) => setTimeout(r, 500));
+    localStorage.setItem("sound.call-start", "off");
+    V.chime(true, ctx);
+    await new Promise((r) => setTimeout(r, 500));
+    localStorage.removeItem("sound.call-start");
+    return w.__played.slice(n);
+  });
+  assert(tones.length === 1 && Math.abs(tones[0] - 400) < 20, `chime plays the 400 ms file of the choice, and nothing for Off (${tones})`);
   await page.locator(".page-back").last().click();
   await page.locator(".page-back").last().click();
 

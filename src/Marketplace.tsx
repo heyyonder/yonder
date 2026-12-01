@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Entry, Sounds } from "../bridge/marketplace";
 import { yonder } from "./api";
 import { useSwipeBack } from "./App";
-import { android, loadSoundPacks, openLink, phone, playSound, soundPacks } from "./bridge";
+import { android, loadSoundPacks, openLink, phone, playSound, soundPacks, warmSounds } from "./bridge";
 import { Icon } from "./icons";
 import { installPack, installTheme, loadMarket, lookId, pickScreen, preview, SAMPLES, useLook, type Market } from "./look";
 import { colorsOf, Swatch } from "./Looks";
@@ -21,11 +21,13 @@ const own = (e: Entry) => (e.kind === "theme" ? Object.hasOwn(SAMPLES, e.theme.b
 const listed = (e: Entry) => e.kind === "sounds" || own(e) || android || !phone || !(e.theme.screen || e.theme.files.some((f) => f.name === "page.html"));
 const KINDS = { theme: "Themes", sounds: "Sounds" };
 const value = (key: string) => localStorage.getItem(key);
-// Sets the sound of each key, or the default for null, and gives the values before, for Back.
-function setSounds(values: Record<string, string | null>) {
+// Sets the sound of each key, or the default for null, and gives the values before, for Back. A pack on trial does not
+// go to phone.json until Keep.
+function setSounds(values: Record<string, string | null>, sync = true) {
   const before = Object.fromEntries(Object.keys(values).map((k) => [k, value(k)]));
   for (const [k, v] of Object.entries(values)) v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
-  syncPhoneConfig();
+  if (sync) syncPhoneConfig();
+  warmSounds();
   return before;
 }
 
@@ -88,14 +90,19 @@ export function Marketplace({ entry = "", onPreview }: { entry?: string; onPrevi
   const ends = (back: boolean) => {
     clearTimeout(timer.current);
     if (back && keep) setSounds(keep.before);
+    else syncPhoneConfig();
     setKeep(undefined);
   };
+  // A pack on trial goes back when the page closes with no answer, as after 30 seconds.
+  const trial = useRef(keep);
+  trial.current = keep;
+  useEffect(() => () => (clearTimeout(timer.current), void (trial.current && setSounds(trial.current.before))), []);
   // A pack uses its sounds at once. Install shows "Keep X?", and Use of a pack that is here needs no question, as for a
   // theme.
   const usePackOf = (e: Sounds, name: string, ask: boolean) => {
     const pack = packOf(name);
     if (!pack) throw new Error(`${e.name} is not on this computer.`);
-    const before = setSounds(usePack(pack, value));
+    const before = setSounds(usePack(pack, value), !ask);
     if (!ask) return setMarket((m) => m && { ...m });
     clearTimeout(timer.current);
     setKeep({ name: e.name, before });

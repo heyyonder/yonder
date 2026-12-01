@@ -23,7 +23,7 @@ import { themed, useLook } from "./look";
 import { invoke } from "@tauri-apps/api/core";
 import qrcode from "qrcode-generator";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
-import { android, bridgeFetch, type Cli, type Clis, linkVia, loadSoundPacks, openLink, play, pollTime, phone, pushOn, setPush, shell, soundPacks, STT, useReport } from "./bridge";
+import { android, bridgeFetch, type Cli, type Clis, linkVia, loadSoundPacks, openLink, play, pollTime, phone, pushOn, setPush, shell, soundPacks, STT, useReport, warmSounds } from "./bridge";
 import { EVENTS, fileFor, packFor } from "./sounds";
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
@@ -118,6 +118,7 @@ function Sounds() {
   const pick = (key: string, value: string) => {
     localStorage.setItem(key, value);
     syncPhoneConfig();
+    warmSounds();
     render((n) => n + 1);
   };
   return (
