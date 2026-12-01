@@ -11,6 +11,7 @@ import { hermes } from "./hermes";
 import { cursor } from "./cursor";
 import { grok } from "./grok";
 import { copilot } from "./copilot";
+import { claudeAcp, claudePrint } from "./claude-headless";
 export * from "./common";
 export { grokLimits } from "./grok";
 
@@ -39,4 +40,5 @@ export function addedCli(a: Added): Cli {
 }
 
 // The other CLIs by id, in the order of the Agents tab.
-export const CLIS: Record<string, Cli> = { codex, antigravity, opencode, hermes, cursor, grok, copilot };
+// claudeprint and claudeacp are an experiment (claude-headless.ts): two other ways to run Claude Code.
+export const CLIS: Record<string, Cli> = { codex, antigravity, opencode, hermes, cursor, grok, copilot, claudeprint: claudePrint, claudeacp: claudeAcp };
