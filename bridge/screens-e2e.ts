@@ -305,6 +305,9 @@ try {
   await shot("settings-styles.png");
   await expect("!document.querySelector('.screen-build') && !document.querySelector('[aria-label=\"Describe your screen\"]')", "Appearance has no Build field");
   await until("document.querySelectorAll('.row.theme').length === 2", "Your themes lists the two screens of the user");
+  // The Marketplace row makes the list of themes longer, so the i is under the bottom of the screen.
+  await page("document.querySelector('.row.theme .info').scrollIntoView({ block: 'center' })");
+  await Bun.sleep(300);
   await tap(".row.theme .info");
   await until("document.querySelectorAll('.screen-version').length >= 3", "the i opens the versions with Delete");
   await page("document.querySelector('.row.theme').scrollIntoView({ block: 'start' })");
