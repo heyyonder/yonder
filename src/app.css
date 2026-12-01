@@ -1890,6 +1890,10 @@ html[data-phone] .attach-clip svg {
 .orb-ink {
   stroke: #ffffff;
 }
+/* An orb with no glow (src/orbs.ts) has no pink rim, so the white ring takes the color of the orb on the light page. */
+html:not([data-theme="dark"]) .orb.flat .orb-ink {
+  stroke: var(--orb, #ff2d55);
+}
 .orb-red,
 .orb-rim .orb-ink {
   stroke: var(--orb, #ff2d55);
