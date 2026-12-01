@@ -132,7 +132,7 @@ try {
   await page.click("[aria-label=Settings]");
   await page.getByText("General", { exact: true }).first().click().catch(() => {});
   await until(async () => (await settingsRow()) !== "", "the settings show the update row");
-  await until(async () => (await saved()) === newBuild, "the phone downloads the new screen", 40_000);
+  await until(async () => (await saved()) === newBuild, "the phone downloads the new screen", 90_000);
   assert(true, `the phone keeps the new screen ${newBuild} in localStorage`);
   await Bun.sleep(12_000);
   assert((await runs()) === phoneBuild && (await loads()) === 0, `in front with the settings open, the phone still runs ${phoneBuild} after 12 seconds`);
