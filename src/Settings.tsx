@@ -27,7 +27,7 @@ import { android, bridgeFetch, type Cli, type Clis, linkVia, openLink, pollTime,
 import { type Account, refreshAccount, saved, sendFeedback, setAvatar, setEmail, setVoice } from "./account";
 import { Icon } from "./icons";
 import { menus } from "./chrome";
-import { brainModel, GROK_VOICES, hasVoiceKey, isVoicePlugin, providerName, syncAudio, voiceProvider, voiceProviders, type VoiceProvider } from "./voice";
+import { brainModel, GROK_VOICES, hasVoiceKey, providerName, syncAudio, voiceProvider, voiceProviders, type VoiceProvider } from "./voice";
 import { find } from "./find";
 import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
@@ -2087,8 +2087,9 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           ) : (
             <div className="row dim">No voice key on this computer</div>
           )}
-          {/* The model of the brain (bridge/brain.ts), for the calls that it thinks for: Claude and the voice plugins. */}
-          {(provider === "claude" || isVoicePlugin(provider)) && (
+          {/* The model of the brain (bridge/brain.ts) of the Claude call. A voice plugin has its own settings on its page
+              in Plugins, and its Brain row is one of them. */}
+          {provider === "claude" && (
             <div className="row">
               <span>Brain</span>
               <Dropdown value={brain} onChange={chooseBrain} options={[{ value: "haiku", label: "Haiku" }, { value: "sonnet", label: "Sonnet" }, { value: "opus", label: "Opus" }]} />

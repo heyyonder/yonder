@@ -54,7 +54,6 @@ const bye = record(BYE);
 
 const call = String(Date.now());
 const ok = async (r: Response) => (r.ok ? r : Promise.reject(new Error((await r.text()) || `status ${r.status}`)));
-await fetch(`${BRIDGE}/brain`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call }) }).then(ok);
 const plugins = (await fetch(`${BRIDGE}/token?check`).then((r) => r.json())).plugins ?? {};
 if (!plugins[PLUGIN]) throw new Error(`The bridge does not offer the voice plugin ${PLUGIN}: ${JSON.stringify(plugins)}`);
 const started = await fetch(`${BRIDGE}/voice?plugin=${PLUGIN}&call=${call}`, { method: "POST" });
