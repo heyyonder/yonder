@@ -14,8 +14,23 @@ The layout of the Settings: the sections, the words, and the place of each row. 
   list things, and each thing opens its own page. Appearance, Voice, Keys and General hold values. A page that mixes
   both gets longer with each feature.
 - **The settings of one thing are on the page of that thing.** The Advisor is a setting of Claude Code, so it is on
-  the page of Claude Code: the rows of the schema with `"store": "claude"`. A plugin, a theme or a runtime that brings
-  its own settings shows them on its own page, never in General or Voice.
+  the page of Claude Code: the rows of the schema with `"store": "claude"`. A theme that brings its own settings
+  shows them on its own page, never in General. No theme has one yet.
+- **Each plugin has a page, and its settings are there.** A row of the schema with `"plugin": "<id>"` shows on the
+  page of that plugin and not in its section. The Vault row is on the page of 1Password. An older screen does not
+  know the key, and keeps the row in its section. Install is on the page too: a row that opens a page cannot hold a
+  second button.
+- **The Mods stay under the list of Plugins.** They are a setting of all the plugins, not of one.
+- **Whisper file stays in Voice.** It has the note of the Walkie-talkie box.
+- **The Brain row of Voice is for the Claude call, which is built in.** The Brain of a voice plugin is a row that the
+  plugin declares, on the page of the plugin ([voice-agent](voice-agent.md)). A user reads a row of Voice as a setting
+  of each call, and a plugin with its own model has no brain.
+- **A plugin gives its own rows in `settings.json` of its folder.** See "The settings of a plugin" below. The rows of
+  the user in `~/.config/yonder/settings.json` can have `plugin` too.
+- **The list of Runtimes has only runtimes, and the page of a runtime lists each of its profiles.** The first row
+  under Profiles is the runtime itself. Before, one list had runtimes and profiles in rows that look the same, and
+  the page of Claude Code listed Work and Fast but not Claude Code, which each menu of profiles offers. A new
+  profile is now one tap deeper.
 - **A row is in the section of its topic.** Default profile is in Runtimes, Pair a phone is in Environments, and
   1Password and the Mods are in Plugins. General keeps what has no other section: how a message reaches an agent,
   this phone, the updates, the config file and Feedback. Before, each new row with no clear place went to General.
@@ -49,16 +64,20 @@ The code: `bridge/plugin-settings.ts`, `bridge/tools.ts`. The format: `plugins/R
   get only that it is set.
 - **A value that does not fit its row does not count.** The bridge checks it at the save and again at each read,
   because a person or an import can write `config.json`.
-- **The page of a plugin is a page over Plugins, as the page of a runtime.** Its section `plugin:<id>` is no section
-  of the list, so an older screen shows nothing of it.
+- **The section of the rows is `plugin:<id>`, which is no section of the list.** So an older screen shows nothing of
+  them. A row of the schema with `"plugin": "<id>"` shows in its section on an older screen, and a row of a plugin
+  would show there with no value.
+- **Settings › Plugins lists each folder of the plugins, also one that a person put there by hand.** Before, only the
+  tools of the list in the code had a row.
 - **Update keeps the folder before it one time, in `plugins-old/`.** A person can change a file of a plugin, such as
   `bot.py` of Pipecat. Update shows only for a plugin whose whole folder came from the install of Yonder, and not for
-  a git checkout.
+  a git checkout. Before, the install refused a folder that was there, so a plugin never got a new version.
 - **Remove deletes only the folder in the plugins of Yonder, its values and its secrets.** It never deletes a CLI, a
   model file or the folder of The Mind. The Mind has no Remove, because no install gets its skills again.
 - Limit: only a program that the bridge starts gets the values. A skill, a hook or an MCP server of a plugin runs
   inside an agent, and cannot read a row yet.
 - Limit: the Settings cannot clear a secret. A new value replaces it, and Remove deletes it.
+- Limit: Update has no list of versions. It gets the newest version each time, also when the plugin has it already.
 
 ## The words
 
@@ -66,7 +85,11 @@ One word for one thing, on each page.
 
 - **A runtime** is a program that runs agents, such as Claude Code, Codex or Hermes. It is not a "CLI", because a
   gateway such as Hermes is none. It is not an "agent", because an agent is one task.
-- **A profile** is one way to start a runtime: a name, a sign-in, flags and variables.
+- **A profile** is one way to start a runtime: a name, a sign-in, flags and variables. An agent runs on a profile,
+  and the user picks only profiles. A runtime is what a profile runs.
+- **Each runtime has a first profile with its own name.** So "Claude Code" in a menu is a profile. A profile that the
+  user added shows with its runtime in each list of several runtimes: "Work · Claude Code" (`profileName` in
+  `src/App.tsx`).
 - **Account** is only the Yonder account. The login of a runtime is its **sign-in**. With two things named
   "account", a user reads the login of Claude Code as the Yonder account.
 - **A plugin** is a thing that the user installs for the agents. The MCP tools of Yonder in a session of a runtime

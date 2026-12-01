@@ -16,7 +16,7 @@ when you want it. Its code is in
 
 ## Set it up
 
-1. Open Settings › Plugins, and tap Install on the Pipecat row. The install
+1. Open Settings › Plugins › Pipecat, and tap Install. The install
    gets uv when the computer has none, and the Python packages of Pipecat
    (about 200 MB).
 2. Open Settings › Voice, and pick Pipecat in Model.
@@ -24,9 +24,10 @@ when you want it. Its code is in
 
 To change the voice, the speech to text or the brain, open Settings ›
 Plugins › Pipecat. In Brain, pick the model that thinks: Haiku answers
-sooner, and Opus gives better answers. Sonnet is the default. A Pipecat from before the page has no rows: tap Update there.
-The lines `PIPECAT_VOICE` and `PIPECAT_STT` of `~/.config/yonder/.env`
-still work. The
+sooner, and Opus gives better answers. Sonnet is the default. A Pipecat
+from before the page has no rows: tap Update there. The lines
+`PIPECAT_VOICE` and `PIPECAT_STT` of `~/.config/yonder/.env` still work.
+The
 [README of the plugin](https://github.com/heyyonder/pipecat-yonder#settings)
 tells each value.
 
