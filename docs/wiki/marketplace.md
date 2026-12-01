@@ -95,8 +95,8 @@ The code: `src/sounds.ts`, `play` and `soundBuffer` in `src/bridge.ts`, `Sounds`
   never writes phone.json, so the page gives the Mac app one line with the file of `start`, `call-start` and
   `call-end`, or Off. The app keeps the line and gives it to each helper that starts. The helper loads each file when
   the line comes, so a sound starts at once. Until the line, and for a file that does not load, it plays the built-in
-  pack. The app bundles the three files of the notch in place of `whoosh.m4a`, so the bundle has one copy of each sound,
-  and a file of another pack comes from the bridge.
+  pack. The app bundles the three files of the notch from `public/sounds/yonder/` in place of `whoosh.m4a`, so the
+  repository keeps one copy of each sound. A file of another pack comes from the bridge.
 - **The push of a finished agent names the file of `finish` in its sealed text (`seal` in `bridge/push.ts`).** The
   notification extension sets the sound, so the relay and its fixed payload stay as they are. With `finish` Off, the
   default, the sealed text has no sound, and the push keeps the default sound of the phone. Done, failed and "Closed
