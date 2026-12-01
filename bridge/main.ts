@@ -16,6 +16,7 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, normalize, res
 import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
 import { clipboardFiles } from "./clipboard";
+import { closePanel, closePanels, openPanel, panelStep, watchScreen } from "./panel";
 import { findMedia, keepPages, keepShown, type Media, serve, shown, uncut } from "./media";
 import { signed as signedRelease } from "./signed";
 import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
@@ -32,22 +33,27 @@ import { unb64 } from "../src/link";
 import { inTab, itemIn, itemOf, REF, runWith, siteFits, startVault, type Values } from "./vault";
 import { elevenToken, speak } from "./eleven";
 import { appTool, brainRoute, hangUp, startBrain } from "./brain";
-import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./clis";
+import { pipecatRoute } from "../voice/pipecat/bridge";
+import { addedCli, CLIS, type Found, grokLimits, inspect, locate, run, sessionOf, steps as runSteps, type Turn as CliTurn } from "./runtimes";
 import { hostTools, installTool, toolsInfo } from "./tools";
-import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./logins";
-import { type Added, BUILT_IN, install, registry } from "./registry";
-import { acpHost } from "./acp";
+import { answer, install as installRun, loginOf, logins, type SignIn, signedOut, signIn, stopLogin } from "./runtimes/logins";
+import { type Added, BUILT_IN, install, registry } from "./runtimes/acp/registry";
+import { acpHost } from "./runtimes/acp/client";
+import * as Herdr from "./runtimes/herdr";
+import { type Agent, CLAUDE, CLAUDE_INSTALL, CLAUDE_SIGN_IN, control as claudeControl, fetchUsage, OWN_FLAGS, sessionsIn, SIGNED_OUT_CLAUDE, storedLogin } from "./runtimes/claude";
 import { designPrompt, eventPrompt, fullWake, nextRun, outputLines, remindAt, retryOf, signed, timingText, type Timing } from "./schedule";
 import { keepOpen } from "./keep-open";
+import { inTerminal as openTerminal, terminalName, terminals } from "./terminal";
 import { handoffText } from "./handoff";
 import { check as checkScreen, DEFAULT as DEFAULT_SCREEN, fork as forkScreen, refreshRules, importScreen, lastError, list as listScreens, rename as renameScreen, markBad, remove as removeScreen, read as readScreen, SAMPLES as SCREEN_SAMPLES, screensRoot, starter, take as takeScreen, tryPage, versions as screenVersions, watch as watchScreens, type Look } from "./ui";
 import { syncer } from "./sync";
 import * as People from "./people";
-import { check as checkLink, isIssueLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
+import { check as checkLink, isIssueLink, isLink, issue as issueOf, parse as parseLink, prune as pruneNonces } from "./link";
 import { type AgentName, callName, type Naming, prOf, stripNoun, swap, voiceRef } from "../src/names";
-// The compiled bridge of a downloaded app carries a copy of the README for about_yonder. CLAUDE.md and the wiki stay out
-// of the public download, because they name the owner, the city and the servers. From source, the bridge reads them.
+// The compiled bridge of a downloaded app carries a copy of the README, the FAQ and the user manual (manual.ts) for
+// about_yonder, so it answers as a copy from the source does.
 import README from "../README.md" with { type: "file" };
+import { page as manualPage, topics as manualTopics } from "./manual";
 // The questions and answers of yonder.so (site/faq/en.md): the same answers on the site and in a call.
 import FAQ from "../site/faq/en.md" with { type: "file" };
 // The icon of Yonder, for the ~/Yonder project (homeProject), which is an empty folder with no icon of its own.
@@ -133,7 +139,6 @@ const SOURCE = existsSync(join(ROOT, ".git"));
 // While this file exists, the app starts a call at launch, then deletes it.
 // Omarchy keeps the projects in ~/Work, so a new project goes there. Windows does the same.
 const ROOTS = [...(MAC ? [] : [join(HOME, "Work")]), join(HOME, "Sites"), join(HOME, "Developer")];
-const CLAUDE = Bun.which("claude") ?? join(HOME, WINDOWS ? ".local/bin/claude.exe" : ".local/bin/claude");
 const SUMMARIZER = join(CONFIG, "summarizer");
 mkdirSync(SUMMARIZER, { recursive: true });
 // One quick step in the Chrome of the user, for the browser tool. browser-harness runs this Python with its
@@ -244,6 +249,7 @@ type Worker = {
   // A running agent that waits on its background tasks (monitoringOf): "only" when its turn ended, "also" when its turn
   // runs beside them. No value: the turn runs with no background task, or the agent does not run.
   monitoring?: "only" | "also";
+  compacting?: number; // The time when Claude Code started to compact the conversation (POST /compact). No value: it does not compact.
   result: string;
   unread: boolean; // The user has not read the last result: the blue dot.
   attention?: boolean; // Clef says that the result needs the user: the purple dot. It stays after a read.
@@ -275,12 +281,16 @@ type Worker = {
   createdAt?: number; // The start of the first turn: the app shows how long ago the agent started.
   updatedAt: number;
   // Set for a Claude Code session that Yonder did not start. Yonder can read
-  // it, but it cannot send it messages or stop it.
-  kind?: "terminal" | "background";
+  // it, but it cannot send it messages or stop it. "herdr": a terminal of herdr-core whose program reports its state,
+  // a Claude Code session in it too. A message goes into that terminal.
+  kind?: "terminal" | "background" | "herdr";
+  // The address of its terminal in herdr-core, such as "t7". An agent with no transcript of Claude Code has the session
+  // ID "hc:<address>", and its conversation is the screen of the terminal (screenOnly).
+  hc?: string;
   // Tokens in the context now, and the size of the window when Claude Code reports it.
   context?: { used: number; window?: number };
   pid?: number; // The process of a terminal session, of a turn in another CLI, or of a worker of an older bridge, so that Yonder can end it.
-  // The CLI of the agent, a key of CLIS in clis.ts, such as "codex". No value means Claude Code.
+  // The CLI of the agent, a key of CLIS in runtimes/index.ts, such as "codex". No value means Claude Code.
   cli?: string;
   profile?: string; // The ID of the profile of the agent (Profile), which gives its CLI its flags, variables and folder.
   // The person who started the agent, an id of `people` in config.json (docs/wiki/workers.md). No value: the main person.
@@ -414,7 +424,7 @@ const state: {
   clis: Record<string, { on?: boolean; model?: string; effort?: string; mode?: string; autoUpdate?: boolean }>;
   profiles: Profile[]; // The profiles of the Agents tab, in the order of adding.
   projectProfiles: Record<string, string>; // The default profile of each project: the profile id, by project path (set_project_profile).
-  added?: Added[]; // The agents that the user added from the ACP registry (registry.ts), in the order of adding.
+  added?: Added[]; // The agents that the user added from the ACP registry (runtimes/acp/registry.ts), in the order of adding.
   abouts?: Record<string, string>; // The descriptions that describe_project saved, by project path. They come before the files in aboutOf.
   schedules: Schedule[];
   reminders: Reminder[];
@@ -563,6 +573,8 @@ const SETTINGS: Record<string, { fallback: unknown; ok: (v: any) => boolean }> =
   mode: { fallback: "bypassPermissions", ok: (v) => MODES.includes(v) && v !== "plan" },
   sumUp: { fallback: true, ok: isBool },
   steer: { fallback: false, ok: isBool },
+  // The version of Yonder that the update server gives this copy (`wanted` in updates/pick.ts): "" for the newest, else N or "3.0.N".
+  build: { fallback: "", ok: (v) => typeof v === "string" && /^(\d+|\d+\.\d+\.\d+)?$/.test(v) },
   agentName: {
     fallback: { one: "agent", many: "agents" },
     ok: (v) => !!v && typeof v === "object" && [v.one, v.many].every((w) => typeof w === "string" && !!w.trim()) && (v.icon === undefined || typeof v.icon === "string"),
@@ -578,13 +590,14 @@ const SETTINGS: Record<string, { fallback: unknown; ok: (v: any) => boolean }> =
 // ~/.config/yonder/settings.json. The phone draws each section from it, and /settings writes a value to config.json, so a
 // new setting is one entry, with no new build of the app. A `custom` control is a named part of the app, such as the
 // sign-in of 1Password.
-type Setting = { key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; on?: unknown; sync?: boolean; help?: string; options?: { value: string }[]; min?: number; max?: number };
+type Setting = { key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; on?: unknown; sync?: boolean; help?: string; options?: { value: string; label?: string }[]; min?: number; max?: number };
 const settingsSchema = (): Setting[] => {
   let own: Setting[] = [];
   try {
     own = JSON.parse(readFileSync(join(CONFIG, "settings.json"), "utf8"));
   } catch {}
-  const ours = SETTINGS_SCHEMA as Setting[];
+  // The Terminal options are the terminals on this computer (bridge/terminal.ts).
+  const ours = (SETTINGS_SCHEMA as Setting[]).map((s) => (s.key === "terminal" ? { ...s, options: [...s.options!, ...terminals().map((t) => ({ value: t.id, label: t.name }))] } : s));
   const taken = new Set(ours.map((s) => s.key));
   return [...ours, ...(Array.isArray(own) ? own.filter((s) => s && typeof s.key === "string" && !taken.has(s.key) && s.label && s.section && s.control) : [])];
 };
@@ -694,7 +707,7 @@ function people(): People.Person[] {
   if (v === undefined) return (goodPeople = []);
   if (!People.ok(v)) {
     const text = JSON.stringify(v);
-    if (text !== badPeople) console.error(`The people of ${CONFIG_FILE} are not valid (docs/wiki/workers.md, People), so the last good people apply: ${text.slice(0, 300)}`);
+    if (text !== badPeople) console.error(`The people of ${CONFIG_FILE} are not valid (docs/manual/people.md has the format), so the last good people apply: ${text.slice(0, 300)}`);
     badPeople = text;
     return goodPeople;
   }
@@ -914,14 +927,12 @@ const envOf = (p?: Profile): Record<string, string> =>
   p ? { ...env, ...(p.own && p.cli === "claude" && { CLAUDE_CONFIG_DIR: claudeDir(p) }), ...p.env } : (env as Record<string, string>);
 // The extra flags as arguments: split at the spaces, and a quoted part is one argument.
 const flagsOf = (p?: Profile) => (p?.flags?.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((a) => a.replace(/^(["'])(.*)\1$/, "$2"));
-// The flags that Yonder sets itself to start and follow an agent.
-const OWN_FLAGS = /^(-p|--print|--bg|--background|-r|--resume|-c|--continue|--session-id|-n|--name|--output-format|--fork-session)(=|$)/;
 
 // Each worker is a Claude Code background session (`claude --bg`), so it also
 // shows in the agent view of Claude Code, and it keeps running when the bridge
 // stops. Workers of older bridges ran `claude -p` and wrote their output to LOGS.
 const LOGS = join(CONFIG, "workers");
-// The logs of the turns of the agents in other CLIs (clis.ts): <run>.jsonl (the output), .err and .txt (the prompt).
+// The logs of the turns of the agents in other CLIs (runtimes/): <run>.jsonl (the output), .err and .txt (the prompt).
 const RUNS = join(CONFIG, "runs");
 mkdirSync(RUNS, { recursive: true });
 // The spoken prompt in a file, for a CLI that reads its instructions from a file, such as OpenCode.
@@ -939,10 +950,10 @@ const readTalk = () => {
     return readFileSync(DEFAULT_TALK, "utf8");
   }
 };
-// The ACP host (acp-host.ts), which keeps the agents of the ACP CLIs, such as Codex and OpenCode, alive while the
+// The ACP host (runtimes/acp/host.ts), which keeps the agents of the ACP CLIs, such as Codex and OpenCode, alive while the
 // bridge restarts.
 const acp = acpHost(CONFIG, SOURCE, env);
-// The state of each other CLI on this Mac (clis.ts). A check runs `--version` and the sign-in check of the CLI, so it
+// The state of each other CLI on this Mac (runtimes/). A check runs `--version` and the sign-in check of the CLI, so it
 // runs when the bridge starts, when the Agents tab opens, and at most once a minute for a new turn.
 const checked: Record<string, Found & { at: number }> = {};
 const checking = new Map<string, Promise<Found>>();
@@ -1022,12 +1033,6 @@ mkdirSync(FILES, { recursive: true });
 // The largest file that the phone or send_file gives an agent. A 4K video of the iPhone is about 4.5 MB a second.
 const MAX_FILE = 2_000_000_000;
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
-// One session in `claude agents --json --all`. `state` is set for background
-// sessions: working, blocked (it waits on the user) or done. A session without
-// a pid has ended.
-// `dir` is the config folder that lists it (claudeDirs).
-// `waitingFor` names what a waiting session waits on, such as "permission prompt".
-type Agent = { id: string; sessionId: string; cwd: string; kind: string; pid?: number; name?: string; status?: string; waitingFor?: string; state?: string; startedAt?: number; dir?: string };
 // The summary runs of `claude -p` (see summarize) show as interactive sessions in their own folder, and Yonder skips them.
 // A test bridge on another port has its own folder (~/.config/yonder-7801/summarizer), so Yonder skips those too. Else
 // the runs of a test bridge show in the list as agents named "summarizer-79".
@@ -1035,25 +1040,10 @@ const summarizer = (cwd: string) => !!cwd && basename(cwd) === "summarizer" && d
 // The end-to-end check (bridge/check.ts) starts its workers in a temporary `yonder-check-XXXXXX` folder. The bridge that
 // runs the check lists them as its own workers, and each other bridge skips them.
 const checkRun = (cwd: string) => /^yonder-check-\w{6}$/.test(basename(cwd));
-// The list has the sessions of each config folder (claudeDirs). The folder of a profile that never ran gives none.
-const listOf = async (dir: string, i: number) => {
-  // A computer with only Hermes or another CLI has no Claude Code, and so no sessions. Else the log got an error each 2 seconds.
-  if (!existsSync(CLAUDE)) return [];
-  // The list of the phone waits for this read, and a phone with no answer in 10 seconds shows Disconnected. So a Claude
-  // Code that does not answer stops after 5 seconds, also on a computer whose agents run on Hermes.
-  const text = await new Response(Bun.spawn([CLAUDE, "agents", "--json", "--all"], { env: i ? { ...env, CLAUDE_CONFIG_DIR: dir } : env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 5000 }).stdout).text();
-  try {
-    return (JSON.parse(text) as Agent[]).map((a) => ({ ...a, dir }));
-  } catch (e) {
-    if (!i) throw e;
-    return [];
-  }
-};
+// The list has the sessions of each config folder (claudeDirs).
+const listOf = (dir: string, i: number) => sessionsIn(dir, i, env);
 const agents = async (): Promise<Agent[]> => (await Promise.all(claudeDirs().map(listOf))).flat().filter((a) => !summarizer(a.cwd));
-// The commands of a background session take the short ID, the first 8 characters of the session ID. A session of a
-// profile with its own folder needs the environment of that profile.
-const control = (command: "stop" | "rm", w: Pick<Worker, "sessionId" | "profile">, sessionId = w.sessionId) =>
-  Bun.spawn([CLAUDE, command, sessionId.slice(0, 8)], { env: envOf(profileOf(w.profile)), stdout: "ignore", stderr: "ignore" }).exited;
+const control = (command: "stop" | "rm", w: Pick<Worker, "sessionId" | "profile">, sessionId = w.sessionId) => claudeControl(command, sessionId, envOf(profileOf(w.profile)));
 // The messages that Claude Code holds for the turn that runs: typed in (typeIn) and not given to the agent yet. A stop
 // drops them, so the
 // bridge takes them back before it stops a live session. The transcript has an "enqueue" for each message, and a "remove"
@@ -1116,7 +1106,7 @@ async function unsaid(w: Worker) {
 // The prompt of the last resume of each worker, for halt and resume, and the time before its send.
 const resumed = new Map<string, { text: string; at: number }>();
 
-// The turn of an agent in another CLI is one detached process, in its own process group (clis.ts). Only the bridge
+// The turn of an agent in another CLI is one detached process, in its own process group (runtimes/). Only the bridge
 // that started it gets its exit code. `ours` holds the processes of this bridge.
 const exits = new Map<number, number>();
 const ours = new Set<number>();
@@ -1568,19 +1558,20 @@ async function targets(ref?: string, tab?: (typeof TABS)[number], project?: stri
   const group = people();
   const mine = (w: Worker) => !person || !People.shared(group) || People.ownerOf(group, w.owner) === person;
   return (await allSessions()).filter(
-    (w) => (!path || w.path === path || groupOf(w, ps) === path) && w.kind !== "terminal" && tabOf(w) === tab && mine(w),
+    (w) => (!path || w.path === path || groupOf(w, ps) === path) && w.kind !== "terminal" && w.kind !== "herdr" && tabOf(w) === tab && mine(w),
   );
 }
 
 // Yonder starts and messages only its own workers.
 function own(w: Worker) {
+  if (w.kind === "herdr") throw new Error(`Agent ${w.num} runs in a terminal of herdr-core. Yonder can read it and send it messages. Stop or close it in herdr.`);
   if (w.kind) throw new Error(`${w.project} (${w.id}) is a Claude Code session in a ${w.kind}. Yonder can read it, but it cannot send it messages or stop it.`);
   return w;
 }
 // A session that Yonder did not start becomes a worker, with the same number: a message to a background session, a
 // close, and a lost start of this bridge (startOf), which gets its start ID back. It continues under the same session ID.
 function adopt(s: Worker, startId?: string) {
-  const { kind, pid, ...rest } = s;
+  const { kind, pid, hc, ...rest } = s;
   const w: Worker = { ...rest, id: s.sessionId.slice(0, 6), name: state.names[s.sessionId] ?? s.name, unread: false, ...(startId && { startId }) };
   delete state.numbers[s.sessionId];
   delete state.names[s.sessionId];
@@ -1740,7 +1731,15 @@ const visible = (flagged: boolean, event: Record<string, any>, text: string) => 
 // block, so the chat of the app shows a map of it.
 const located = (block: string) =>
   block.split("\n").filter((l) => l.startsWith(`${PASTES}${sep}`) && existsSync(l)).map((l) => readFileSync(l, "utf8")).filter((t) => t.startsWith("My location: ")).join("\n\n");
+// The output of a command that Claude Code runs itself, such as /compact, with no colors and no line of a hook, such as
+// "PreCompact [curl …] completed successfully", and no key of the terminal. Undefined: the text is no such output.
+const localOut = (text: unknown) => {
+  const out = typeof text === "string" ? text.match(/^<local-command-stdout>([\s\S]*)<\/local-command-stdout>$/)?.[1] : undefined;
+  return out?.replace(/\x1b\[[0-9;]*m/g, "").replace(/ \(ctrl\+o[^)]*\)/g, "").split("\n").filter((l) => !/^\w+ \[.*\] completed successfully$/.test(l)).join("\n").trim();
+};
 const typed = (text: string) => {
+  const out = localOut(text);
+  if (out !== undefined) return out;
   text = text.replace(/<pasted-text>([\s\S]*?)<\/pasted-text>/g, (block, inner) => located(inner) || block);
   // Each block that the bridge adds goes (see message_worker): the pictures, videos and recordings show as media, not
   // as their paths, not as text in the bubble of the user.
@@ -1807,8 +1806,16 @@ async function runTurns(w: Worker, count: number, bytes = 512_000) {
   }
   return out.reverse().slice(-count);
 }
+// An agent in herdr-core with no transcript: the end of its screen. herdr-core never reads a state from the screen, and
+// Yonder does not either. The phone only shows the text.
+const screenOnly = (w: Worker) => w.sessionId.startsWith("hc:");
+async function screenTurns(w: Worker): Promise<Turn[]> {
+  const text = (await Herdr.read(w.hc!).catch((e) => `(${(e as Error).message})`)).replace(/[ \t]+$/gm, "").trim().split("\n").slice(-80).join("\n");
+  return text ? [{ who: "assistant", text: `\`\`\`\n${text}\n\`\`\`` }] : [];
+}
 async function turns(w: Worker, count: number, bytes?: number, full = false) {
   if (w.cli) return runTurns(w, count, bytes);
+  if (screenOnly(w)) return screenTurns(w);
   const out: Turn[] = [];
   // The result of a tool call comes after the call, so it comes first here, newest first.
   const diffs = new Map<string, Hunk[]>();
@@ -1948,7 +1955,8 @@ async function refresh() {
     await (w.cli ? followRun(w) : follow(w, listed(w))).catch((e) => console.error(`Cannot follow worker ${w.id}:`, e));
     sendQueued(w);
   }
-  const found = await readSessions(list);
+  Herdr.sync(blockedInHerdr);
+  const found = await readSessions(list, await Herdr.list());
   // A live background session that this bridge started, but whose agent it lost, becomes that agent again. A restart of
   // the bridge between `claude --bg` and its answer (send) drops the agent at the start, and else its session shows as a
   // background session that Yonder did not start.
@@ -2013,7 +2021,7 @@ async function follow(w: Worker, a?: Agent) {
   await settle(w, status, { ...last, monitoring: monitoringOf(status, { ...last, ended: last.ended && last.endedAt >= w.startedAt }) }, "Claude Code did not start the session.");
 }
 
-// Follows the turn of an agent in another CLI (clis.ts), from its process and its log. The process runs: the agent
+// Follows the turn of an agent in another CLI (runtimes/), from its process and its log. The process runs: the agent
 // runs, with its last step as the activity. The process ended: the turn is done, with the last text as the result,
 // or failed, with the error. A stop, a close and a mark of the user set the status themselves.
 async function followRun(w: Worker) {
@@ -2078,7 +2086,7 @@ async function workedIn(w: Worker): Promise<Project | undefined> {
 
 // The end of a follow: the new status and result, the dots, a push to the phones, and the next turn of the queue.
 // `failure` is the result of a failed turn.
-async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"] }, failure = "") {
+async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
   const before = JSON.stringify(w);
   // A run of a schedule whose session died is a failed run, not a close: it gets a retry and a push (below). A session can
   // die with its daemon (freeDaemon), and else the run shows as closed, with no push. Each
@@ -2092,7 +2100,10 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   // An alias such as "fable" becomes the full name of the model.
   if (last.model) w.model = last.model;
   w.cwd = last.cwd && last.cwd !== w.path ? last.cwd : undefined;
-  if (status === "running") w.activity = last.activity || w.activity;
+  // A compaction ends with its marker in the transcript. A compaction of an earlier turn, such as one that the user
+  // stopped, has no marker, so a new turn or the end of the turn also ends it.
+  if (w.compacting && (status !== "running" || w.compacting < w.startedAt || (last.compactedAt ?? 0) >= w.compacting)) delete w.compacting;
+  if (status === "running") w.activity = w.compacting ? "Compacting…" : last.activity || w.activity;
   w.monitoring = status === "running" ? last.monitoring : undefined;
   // A turn that ended because its CLI is signed out shows the card of that CLI (lostLogin), and a good turn hides it. A
   // profile with its own folder signs in on its own page.
@@ -2304,18 +2315,21 @@ async function sendQueue(w: Worker, queue: string[], change: Pick<Worker, "model
 // the message, and the message then waits in the queue of the bridge.
 async function typeIn(w: Worker, text: string) {
   if (w.cli || /^[/!?#&@]/.test(text) || text.includes("\t") || !inRoster(w.sessionId)) return false;
+  // An open panel of the app (bridge/panel.ts) hides the prompt box, and its terminal would take the keys.
+  await closePanel(w.id);
   const since = Date.now();
-  const decoder = new TextDecoder();
-  let screen = "";
+  const screen = watchScreen(120, 40);
   const proc = Bun.spawn([CLAUDE, "attach", w.sessionId.slice(0, 8)], {
     cwd: w.path,
     env: { ...envOf(profileOf(w.profile)), TERM: "xterm-256color" },
-    terminal: { cols: 120, rows: 40, data: (_t, d) => void (screen += decoder.decode(d, { stream: true })) },
+    terminal: { cols: 120, rows: 40, data: (_t, d) => screen.write(d) },
   });
   try {
-    // The prompt box is ready when the line under it shows.
-    for (let i = 0; i < 40 && !screen.includes("for agents"); i++) await Bun.sleep(200);
-    if (!screen.includes("for agents")) throw new Error("the prompt box of the session did not show");
+    // The prompt box is ready when the screen shows it. The words of the line under it do not tell: Claude Code writes
+    // "← for agents" there with no other agent, and "← 5 agents" with five, so a wait for the words never ended.
+    let ready = false;
+    for (let i = 0; i < 40 && !(ready = await screen.box()); i++) await Bun.sleep(200);
+    if (!ready) throw new Error("the prompt box of the session did not show");
     await Bun.sleep(300);
     // A space at the end closes the menu of an @ file or a path in the last word.
     const keys = `${text} `;
@@ -2340,6 +2354,7 @@ async function typeIn(w: Worker, text: string) {
     return false;
   } finally {
     proc.kill();
+    screen.end();
   }
 }
 
@@ -2351,14 +2366,31 @@ function nextTurn(queue: string[]): [string, string[]] {
   return [queue.slice(0, n).join("\n\n"), queue.slice(n)];
 }
 
-async function readSessions(all: Agent[]): Promise<Worker[]> {
+// The words of OSC 7501 as a status of Yonder. done and idle both wait for the next message.
+const herdrStatus = (state: string): Status => (state === "blocked" ? "waiting" : state === "working" ? "running" : state === "error" ? "failed" : "done");
+// A program in herdr-core that changes to blocked needs the user, so the phone gets a push, as for a worker that waits.
+function blockedInHerdr(t: Herdr.Terminal) {
+  if (config().outsideSessions === false) return;
+  const w = sessions.find((s) => s.hc === t.address);
+  push(w ? pushTitle(w) : t.name || t.title || t.address, `Waits for you: ${Herdr.asks(t)}`);
+}
+async function readSessions(all: Agent[], terminals: Herdr.Terminal[] = []): Promise<Worker[]> {
   const ours = new Set(state.workers.map((w) => w.sessionId.toLowerCase()));
   // A session without a pid has ended.
   const list = all.filter((s) => s.sessionId && s.cwd && s.pid && !ours.has(s.sessionId.toLowerCase()) && !checkRun(s.cwd));
+  // A Claude Code session in a terminal of herdr-core shows once: as its session, with the state and the send of herdr.
+  // Its pid is the pid of the terminal, or of the foreground process when a shell in the terminal started it. A
+  // terminal of a worker of Yonder does not show.
+  const termOf = (a: Agent) => terminals.find((t) => a.pid && (a.pid === t.pid || a.pid === t.foreground?.pid));
+  const inHerdr = new Map(all.flatMap((a) => { const t = termOf(a); return t ? [[t.address, a] as const] : []; }));
+  const screens = terminals.filter((t) => !inHerdr.has(t.address));
   // A session that ended gives its number back.
+  // While the connection to herdr-core starts, such as after a restart of the bridge, its agents keep their numbers.
+  const kept = Herdr.starting() ? Object.keys(state.numbers).filter((k) => k.startsWith("hc:")) : [];
+  const keys = [...list.map((s) => s.sessionId), ...screens.map((t) => `hc:${t.address}`), ...kept];
   const before = JSON.stringify(state.numbers);
-  state.numbers = Object.fromEntries(list.filter((s) => state.numbers[s.sessionId]).map((s) => [s.sessionId, state.numbers[s.sessionId]]));
-  for (const s of list) state.numbers[s.sessionId] ||= freeNum();
+  state.numbers = Object.fromEntries(keys.filter((k) => state.numbers[k]).map((k) => [k, state.numbers[k]]));
+  for (const k of keys) state.numbers[k] ||= freeNum();
   if (JSON.stringify(state.numbers) !== before) save();
   // A session belongs to the deepest project that holds its folder, as on the screen: an agent in
   // ~/Sites/yonder/app is in the project "yonder".
@@ -2372,11 +2404,31 @@ async function readSessions(all: Agent[]): Promise<Worker[]> {
   }
   const known = projects();
   const projectOf = (cwd: string) => deepestOf(cwd, known)?.name ?? basename(cwd);
-  return Promise.all(
-    list.map(async (s): Promise<Worker> => {
+  // A program in herdr-core with no transcript: its state and words come from its 7501 reports, its conversation from
+  // its screen.
+  const fromHerdr = (t: Herdr.Terminal): Worker => {
+    const key = `hc:${t.address}`;
+    const s = t.status!;
+    const status: Status = herdrStatus(s.state);
+    const path = t.foreground?.cwd || t.cwd;
+    return {
+      id: `hc-${t.address}`, num: state.numbers[key], sessionId: key, hc: t.address,
+      name: state.names[key] ?? (t.name || t.title || s.app || basename(t.argv[0] ?? "") || t.address),
+      project: projectOf(path), workspace: deepestOf(path, known)?.id, path, task: "", status,
+      activity: status === "running" ? (s.msg ?? "") : "", result: status === "waiting" ? Herdr.asks(t) : [s.title, s.msg].filter(Boolean).join(": "),
+      unread: false, startedAt: t.created_ms, createdAt: t.created_ms, updatedAt: t.status_ms ?? t.created_ms,
+      kind: "herdr", avatar: state.avatars[key],
+    };
+  };
+  return Promise.all([
+    ...screens.map(async (t) => fromHerdr(t)),
+    ...list.map(async (s): Promise<Worker> => {
       const last = await lastTurn(s.cwd, s.sessionId);
       // A background session gives the state of the agent view. A terminal session gives only busy or idle.
-      const status: Status = stuck(s, last.ended, Math.max(last.at, s.startedAt ?? 0)) ? "done" : fromState(s.state) ?? (s.status === "busy" ? "running" : "done");
+      const t = termOf(s);
+      // A terminal session gives only busy or idle, so the "blocked" of herdr-core makes it wait for the user.
+      const blocked = t?.status?.state === "blocked";
+      const status: Status = blocked ? "waiting" : stuck(s, last.ended, Math.max(last.at, s.startedAt ?? 0)) ? "done" : fromState(s.state) ?? (s.status === "busy" ? "running" : "done");
       // Claude Code calls a session "yonder-92" until the user names it. The AI title says more.
       const folder = basename(s.cwd);
       const project = projectOf(s.cwd);
@@ -2386,9 +2438,10 @@ async function readSessions(all: Agent[]): Promise<Worker[]> {
       // session, also after it moves to a copy, so a session ID of 6 characters can be the same.
       return {
         id: s.sessionId.slice(0, 8).toLowerCase(), num: state.numbers[s.sessionId], sessionId: s.sessionId, name, project, workspace: deepestOf(s.cwd, known)?.id, path: s.cwd,
-        task: last.prompt, status, activity: status === "running" ? last.activity : "", monitoring: monitoringOf(status, last), result: last.text, unread: false,
+        task: last.prompt, status, activity: status === "running" ? last.activity : "", monitoring: monitoringOf(status, last), result: blocked ? Herdr.asks(t) : last.text, unread: false,
         startedAt: s.startedAt ?? Date.now(), createdAt: s.startedAt, updatedAt: last.at || s.startedAt || Date.now(),
-        kind: s.kind === "background" ? "background" : "terminal",
+        kind: t ? "herdr" : s.kind === "background" ? "background" : "terminal",
+        hc: t?.address,
         context: last.used ? { used: last.used, window: state.windows[last.model] } : undefined,
         pid: s.pid,
         // The profile whose folder lists the session, so that a stop or a resume reaches its daemon. Else
@@ -2400,7 +2453,7 @@ async function readSessions(all: Agent[]): Promise<Worker[]> {
         cwd: last.cwd && last.cwd !== s.cwd ? last.cwd : undefined,
       };
     }),
-  );
+  ]);
 }
 
 // The last thing that a session said or did, from the end of its transcript.
@@ -2409,13 +2462,15 @@ const INTERRUPTED = /^\[Request interrupted by user/;
 const interruptedBy = (content: unknown) =>
   typeof content === "string" ? INTERRUPTED.test(content) : Array.isArray(content) && content.some((b) => b.type === "text" && INTERRUPTED.test(b.text ?? ""));
 async function lastTurn(cwd: string, sessionId: string) {
-  const turn = { text: "", activity: "", at: 0, used: 0, model: "", effort: "", title: "", prompt: "", ended: false, endedAt: 0, watching: 0, cwd: "", stopped: 0, apiError: false };
+  const turn = { text: "", activity: "", at: 0, used: 0, model: "", effort: "", title: "", prompt: "", ended: false, endedAt: 0, watching: 0, cwd: "", stopped: 0, apiError: false, compactedAt: 0 };
   const events = await transcript(cwd, sessionId);
   // An agent that moved into a git worktree works there now, and its dev server runs there.
   turn.cwd = events.find((e) => e.cwd)?.cwd ?? "";
   // Claude Code says "busy" while a background shell runs, such as a dev server, even after the turn ended.
   const latest = events.find((e) => e.type === "user" || e.type === "assistant" || e.subtype === "turn_duration");
-  turn.ended = latest?.subtype === "turn_duration" || latest?.message?.stop_reason === "end_turn";
+  // A command that Claude Code runs itself, such as /compact, ends its turn with its output, and no turn_duration.
+  const local = latest?.type === "user" ? localOut(latest.message?.content) : undefined;
+  turn.ended = latest?.subtype === "turn_duration" || latest?.message?.stop_reason === "end_turn" || local !== undefined;
   if (turn.ended) turn.endedAt = Date.parse(latest!.timestamp) || 0;
   // The background tasks that still run: a command with run_in_background, or a Monitor. The events come newest first,
   // so the end of a task comes before its start: a task-notification with a status (an event of a Monitor has none), or
@@ -2434,6 +2489,8 @@ async function lastTurn(cwd: string, sessionId: string) {
   }
   // Escape in Claude Code, or stop_worker, ends the turn with this marker, the time of the stop.
   if (latest?.type === "user" && interruptedBy(latest.message?.content)) turn.stopped = Date.parse(latest.timestamp) || 0;
+  // Claude Code writes this marker when a compaction ends.
+  turn.compactedAt = Date.parse(events.find((e) => e.subtype === "compact_boundary")?.timestamp) || 0;
   turn.title = events.find((e) => e.type === "ai-title")?.aiTitle ?? "";
   turn.prompt = events.find((e) => e.type === "last-prompt")?.lastPrompt ?? "";
   const flagged = classified(events);
@@ -2447,7 +2504,7 @@ async function lastTurn(cwd: string, sessionId: string) {
     for (const block of [...(event.message?.content ?? [])].reverse()) {
       if (!turn.activity && block.type === "tool_use") turn.activity = describe(cwd, block);
       if (block.type === "text" && visible(flagged, event, block.text)) {
-        turn.text = unstopped(flagged, event, block.text.trim());
+        turn.text = local || unstopped(flagged, event, block.text.trim());
         turn.activity ||= turn.text.split("\n")[0].slice(0, 120);
         // The last text is an error of the API that Claude Code wrote itself, such as "API Error: Your computer went to sleep".
         turn.apiError = !!event.isApiErrorMessage;
@@ -2522,6 +2579,10 @@ const ASK = JSON.stringify({
   hooks: {
     PermissionRequest: [{ hooks: [{ type: "command", timeout: 86400,
       command: `in=$(cat); while :; do printf '%s' "$in" | curl -sf -H 'content-type: application/json' -H "x-yonder-token: \${YONDER_TOKEN:-}" --data-binary @- http://127.0.0.1:${PORT}/ask && exit 0; sleep 2; done` }] }],
+    // The start of a compaction goes to the bridge (POST /compact), so the app says "Compacting…". The transcript has
+    // nothing until the compaction ends, which takes a minute or more. The hook never blocks or fails the compaction.
+    PreCompact: [{ hooks: [{ type: "command", timeout: 10,
+      command: `curl -sf -m 5 -H 'content-type: application/json' -H "x-yonder-token: \${YONDER_TOKEN:-}" --data-binary @- http://127.0.0.1:${PORT}/compact >/dev/null 2>&1; exit 0` }] }],
   },
 });
 
@@ -2937,7 +2998,8 @@ function preload(list: Worker[]) {
   if (!state.sumUp) return;
   for (const w of [...list].sort((a, b) => b.updatedAt - a.updatedAt)) {
     if (summarizing.size >= 3) return;
-    if (!w.sessionId || !["done", "failed", "waiting"].includes(w.status) || state.summaries[w.sessionId]?.key === answerKey(w)) continue;
+    // The screen of a program in herdr-core changes all the time, so it gets no summary.
+    if (!w.sessionId || screenOnly(w) || !["done", "failed", "waiting"].includes(w.status) || state.summaries[w.sessionId]?.key === answerKey(w)) continue;
     if (!summarizing.has(w.sessionId)) summary(w, 300_000);
   }
 }
@@ -3273,11 +3335,8 @@ async function limitHit(text: string, dir?: string) {
 // The setup of Claude Code on a new computer, with no terminal. A new computer can have no Claude Code and then no
 // login, and each fix needs a terminal there. So the bridge runs the
 // installer of Claude Code, then `claude auth login` (claudeSignIn), and the Agents tab shows the card of the sign-in, on
-// the Mac and on the phone (logins.ts). An install that fails waits for Try again. `force` installs again, also over a
+// the Mac and on the phone (runtimes/logins.ts). An install that fails waits for Try again. `force` installs again, also over a
 // Claude Code that is there.
-const CLAUDE_INSTALL = WINDOWS
-  ? ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"]
-  : ["bash", "-c", "curl -fsSL https://claude.ai/install.sh | bash"];
 function setUp(force = false) {
   const l = loginOf("claude");
   if (!force && l && l.step !== "signed-out" && !l.error) return;
@@ -3287,11 +3346,7 @@ function setUp(force = false) {
     if (!(await loggedIn())) claudeSignIn();
   });
 }
-// The sign-in of Claude Code. `claude auth login` prints a link, and reads the code (`<code>#<state>`) that the page of
-// the link shows after the approval. It has no device sign-in. The page of a profile with its own folder signs in that
-// folder, as "claude:<id>".
-// Claude Code prints the link on the next line: "visit:\nhttps://…", inside a terminal link.
-const CLAUDE_SIGN_IN: SignIn = { args: ["auth", "login"], url: /visit:\s*(https:\S+)/, paste: true };
+// The sign-in of Claude Code (CLAUDE_SIGN_IN in runtimes/claude.ts).
 const claudeKey = (p?: Profile) => (p ? `claude:${p.id}` : "claude");
 function claudeSignIn(p?: Profile) {
   signIn(claudeKey(p), p?.name ?? "Claude Code", CLAUDE, CLAUDE_SIGN_IN, envOf(p), async () => {
@@ -3340,11 +3395,8 @@ function lostLogin(id: string, name: string) {
   signedOut(id, name);
   push(`${name} is signed out`, `Sign in from the Agents tab of Yonder. ${hostname()} waits for it.`);
 }
-// The words of a turn that failed for its sign-in. Claude Code ends such a turn with one line that ends with "Please
-// run /login", so an answer that only names that line does not count. The other CLIs give their error as the failure.
-// `claude auth status` still says "loggedIn": true when the token expired, so these words are the sign of an expired login.
-const SIGNED_OUT_CLAUDE =
-  /(^|\n)((API Error: 40[13]|Invalid API key|OAuth token (has expired|has been revoked|revoked)|Login expired|Not logged in|Invalid bearer token)[^\n]*Please run \/login|Failed to authenticate: OAuth session expired[^\n]*)\s*$/i;
+// The words of a turn that failed for its sign-in: SIGNED_OUT_CLAUDE (runtimes/claude.ts) for Claude Code. The other
+// CLIs give their error as the failure.
 const SIGNED_OUT_OTHER = /authentication required|not (signed|logged) in|(sign|log) ?in again|please (sign|log) ?in|re-?authenticate|refresh token (has expired|was already used|was revoked)|token expired|unauthori[sz]ed|\b401\b/i;
 
 // Starts the install or the sign-in of a CLI, types the code of the page into its sign-in, or stops it: the cards of the
@@ -3415,6 +3467,7 @@ function makeFolder(p: Profile) {
 // Starts a turn of a worker as a Claude Code background session. `args` picks the
 // conversation (a new one, a resumed one, or a copy of another) and ends with the prompt.
 async function send(w: Worker, args: string[]) {
+  await closePanel(w.id);
   // A new worker has no id yet, or the short ID of showStarting. An agent that moves to Claude Code has an id and an
   // empty session, and it must stay.
   const born = !w.id || starting.has(w);
@@ -3722,7 +3775,7 @@ async function refreshHarnesses(only?: string) {
 setTimeout(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 20_000);
 setInterval(() => void refreshHarnesses().catch((e) => console.error("Harness update:", e)), 6 * 60 * 60 * 1000);
 
-// Starts a turn of an agent in another CLI (clis.ts): a detached process in its own process group, with its JSON lines
+// Starts a turn of an agent in another CLI (runtimes/): a detached process in its own process group, with its JSON lines
 // in a log of RUNS, so that it keeps running when the bridge restarts. A new agent waits up to 5 seconds for its
 // session ID, so that a CLI that fails at once, such as one that is not signed in, gives its error to the caller. A
 // slower CLI gives the ID later, and followRun reads it.
@@ -4659,49 +4712,9 @@ async function clisInfo(fresh = false) {
   return { cli: fine ? state.cli : "claude", clis: [claude, ...others, ...profiles] };
 }
 
-// Ghostty is in /Applications or ~/Applications. Else a terminal opens in Terminal, and the app shows a terminal icon.
-const hasGhostty = () => MAC && ["/Applications", join(HOME, "Applications")].some((d) => existsSync(join(d, "Ghostty.app")));
-
-// Opens a command in a terminal, so that the user sees it. On the Mac: a new tab in the front window of the running
-// Ghostty, through its AppleScript, and a new window only when Ghostty has no window. The tab keeps `title`, also when
-// the command sets the terminal title. `open -na` started a second Ghostty, which restored its old windows in front of
-// the new one. That stays the fallback when macOS does not let the bridge control Ghostty. On Linux: the terminal that
-// the user picked (xdg-terminal-exec, which Omarchy has), started by uwsm as Omarchy starts its apps. On another Linux
-// desktop: the first terminal of a short list, in the folder, with its flag that runs a command. On Windows: Windows
-// Terminal, or a console window when it is not there.
-async function inTerminal(cwd: string, argv: string[], title: string) {
-  if (WINDOWS) {
-    // `start` takes the first quoted word as the title, so its command line is written here, not quoted by Bun.
-    const wt = Bun.which("wt");
-    const q = (a: string) => (/[\s"]/.test(a) ? `"${a}"` : a);
-    if (wt) Bun.spawn([wt, "-d", cwd, "--title", title, ...argv], { env, stdio: ["ignore", "ignore", "ignore"] });
-    else Bun.spawn(["cmd", `/c start "${title}" /d "${cwd}" ${argv.map(q).join(" ")}`], { env, stdio: ["ignore", "ignore", "ignore"], windowsVerbatimArguments: true });
-    return;
-  }
-  if (LINUX) {
-    // shortcut: nobody has tried these flags on each desktop. Add a terminal to the list when a user names one.
-    const known: [string, string[]][] = [["gnome-terminal", ["--"]], ["ptyxis", ["--"]], ["kgx", ["--"]], ["konsole", ["-e"]],
-      ["xfce4-terminal", ["-x"]], ["kitty", []], ["alacritty", ["-e"]], ["ghostty", ["-e"]], ["x-terminal-emulator", ["-e"]]];
-    const other = Bun.which("xdg-terminal-exec") ? undefined : known.find(([name]) => Bun.which(name));
-    const terminal = other ? [other[0], ...other[1], ...argv] : ["xdg-terminal-exec", `--dir=${cwd}`, ...argv];
-    Bun.spawn(Bun.which("uwsm-app") ? ["uwsm-app", "--", ...terminal] : terminal, { cwd, env, stdio: ["ignore", "ignore", "ignore"] });
-    return;
-  }
-  if (!hasGhostty()) {
-    // Without Ghostty: a new window of Terminal, the terminal of macOS.
-    const q = (a: string) => `'${a.replaceAll("'", `'\\''`)}'`;
-    const script = ["on run argv", 'tell application "Terminal"', "activate", "do script (item 1 of argv)", "end tell", "end run"];
-    Bun.spawn(["osascript", ...script.flatMap((l) => ["-e", l]), `cd ${q(cwd)} && ${argv.map(q).join(" ")}`], { env });
-    return;
-  }
-  const script = ["on run argv", 'tell application "Ghostty"', "activate",
-    "set cfg to {initial working directory:item 1 of argv, command:item 2 of argv}",
-    "if (count of windows) is 0 then", "set t to selected tab of (new window with configuration cfg)",
-    "else", "set t to new tab in front window with configuration cfg", "end if",
-    'perform action ("set_tab_title:" & item 3 of argv) on focused terminal of t', "end tell", "end run"];
-  const osa = Bun.spawn(["osascript", ...script.flatMap((l) => ["-e", l]), cwd, argv.join(" "), title], { env, stderr: "pipe" });
-  if (await osa.exited) Bun.spawn(["open", "-na", "Ghostty.app", "--args", "--window-save-state=never", `--working-directory=${cwd}`, "-e", ...argv], { env });
-}
+// Opens a command in the terminal of the Terminal setting (bridge/terminal.ts), so that the user sees it.
+const chosenTerminal = (): string => config().terminal ?? "auto";
+const inTerminal = (cwd: string, argv: string[], title: string) => openTerminal(cwd, argv, title, chosenTerminal(), env);
 
 // The last close, complete or remove, with each agent as it was before, so that `undo` can take it back.
 // A shake of the phone undoes it. It is outside `server`, because each request gets a new server: else each undo says
@@ -4889,7 +4902,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
   };
   // A folder that is no workspace becomes one when the user acts on it, as a star or a profile of a project did.
   const asWorkspace = (p: Project) => (p.id ? p : addWorkspace({ name: p.name, folder: p.path }));
-  const CONFIG_NOTE = `The workspaces live in \`workspaces\` of ${toTilde(CONFIG_FILE)}, so an agent can also edit that file: docs/wiki/workspaces.md has the format.`;
+  const CONFIG_NOTE = `The workspaces live in \`workspaces\` of ${toTilde(CONFIG_FILE)}, so an agent can also edit that file: about_yonder with the topic \`workspaces\` has the format.`;
   mcp.registerTool(
     "list_workspaces",
     {
@@ -5397,6 +5410,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "It does not stop, the conversation does not keep the question, and the result has the answer. " +
         "For a terminal session, it starts a copy of that session as a new worker, with the same context, " +
         "and the session itself does not change. A later message goes to the same copy. " +
+        "For a herdr session (kind herdr), the message goes into its own terminal in herdr-core. While it waits for the user, it refuses the message: the user answers in herdr. " +
         'With closeWhenDone, Yonder closes the worker when the work of this message is done. To only close a running worker when it is done, send "." with closeWhenDone: it gets no new message.',
       inputSchema: {
         worker: workerOrSub,
@@ -5430,7 +5444,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         const side = /^\/btw(?:\s|$)/.test(words.trim()) ? words.trim().slice(4).trim() : undefined;
         if (side !== undefined) {
           if (!side) throw new Error("Write the question after /btw.");
-          if (found.parent || found.cli || !found.sessionId) throw new Error(`Agent ${found.num} cannot answer /btw. Only a Claude Code agent with a conversation can.`);
+          if (found.parent || found.cli || !found.sessionId || screenOnly(found)) throw new Error(`Agent ${found.num} cannot answer /btw. Only a Claude Code agent with a conversation can.`);
           return { num: found.num, answer: await sideQuestion(found, side) };
         }
         if (found.parent) {
@@ -5458,6 +5472,11 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         logSent(call, out.num, message);
         return out;
         async function deliver() {
+          // An agent in herdr-core gets the message in its own terminal, as if the user typed it there.
+          if (found.hc) {
+            await Herdr.send(found.hc, message);
+            return { ...brief(found), note: "The message went into its terminal in herdr-core." };
+          }
           const fork = found.kind === "terminal" ? forks.get(found.sessionId) : undefined;
           let w = fork && state.workers.includes(fork) ? fork : found;
           // A background session that Yonder did not start becomes a worker (adopt). Only a terminal session gets a
@@ -5643,6 +5662,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         "Status is running (on the Agents tab), waiting (it needs an answer from the user to go on, on the Done tab), done or failed (on the Done tab), or closed (on the Closed tab: the user closed it or marked it as done). " +
         "An agent with saved true is not closed, and is on the Saved tab, also while it runs: the user saved it for later. " +
         "It also lists the other Claude Code sessions on this Mac, with kind terminal or background. A message to a background session continues it as a worker. A message to a terminal session starts a copy. " +
+        "Kind herdr is a program in a terminal of herdr-core, such as Claude Code or Codex, that reports its state. " +
         "With query, it searches the agents of all the workspaces, also the done and closed ones, and gives the best matches first. " +
         "Use it before start_worker when the user asks about earlier work or an agent by its work (\"the landing page push\"). " +
         "With full set to true, it gives the whole record of each agent, as the app needs it: that is too long for a voice call.",
@@ -5845,7 +5865,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
   );
   // An agent of each CLI moves between workspaces. Each CLI resumes
   // a session by its ID. The next turn runs in the new folder: send and runTurn use w.path, and an ACP CLI resumes
-  // with that folder (acp-host.ts). The profile stays on the agent, so the CLI, the sign-in and the settings of that
+  // with that folder (runtimes/acp/host.ts). The profile stays on the agent, so the CLI, the sign-in and the settings of that
   // profile stay too. Claude Code keeps the transcript in the folder of the old project, and transcriptFile finds it.
   // A sub-agent has no session of its own, so it follows its agent (subagents). A terminal session and a background
   // session that Yonder did not start keep the folder of their own process, so they cannot move.
@@ -5901,14 +5921,20 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
     "open_in_terminal",
     {
       description:
-        "Open one of Yonder's workers in Ghostty, as an interactive session of its CLI with the same conversation. " +
-        "A Claude Code worker can run. Use it ONLY when the user names the terminal or Ghostty. For \"open it\" or \"open agent 19\" alone, show the agent on the screen instead. " +
+        "Open one of Yonder's workers in the terminal of the computer (the Terminal setting, such as Ghostty), as an interactive session of its CLI with the same conversation. " +
+        "A Claude Code worker can run. Use it ONLY when the user names the terminal or a terminal app, such as Ghostty. For \"open it\" or \"open agent 19\" alone, show the agent on the screen instead. " +
         "To make a done, failed or closed worker run again, use message_worker.",
       inputSchema: { worker },
     },
     ({ worker }) =>
       reply(async () => {
-        const w = own(await findWorker(worker));
+        const found = await findWorker(worker);
+        // An agent in herdr-core opens its own terminal, with `hc attach`. There the user answers its question.
+        if (found.hc) {
+          await inTerminal(found.path, [Bun.which("hc") ?? join(HOME, ".local", "bin", "hc"), "attach", found.hc], `${found.num} · ${found.name}`);
+          return { opened: found.id, name: found.name };
+        }
+        const w = own(found);
         // An agent in another CLI opens with the resume of its CLI, between its turns: during a turn its headless
         // process owns the session.
         if (w.cli) {
@@ -6655,7 +6681,9 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         for (let w of await targets(worker, tab, project, me)) {
           // A session that Yonder did not start ends, then becomes a worker (adopt), so it shows on the Closed tab. Else
           // such a close stops nothing, says "done" with no error, and the agent stays on the Done tab.
-          if (w.kind === "terminal") process.kill(w.pid!, "SIGTERM");
+          // A program in herdr-core that is not Claude Code belongs to its terminal there.
+          if (w.kind === "herdr" && !w.pid) own(w);
+          if (w.kind === "terminal" || w.kind === "herdr") process.kill(w.pid!, "SIGTERM");
           else if (w.kind === "background" && (await control("stop", w)) && inRoster(w.sessionId))
             throw new Error(`Claude Code cannot stop ${w.project} (${w.id}), so it stays open.`);
           if (w.kind) w = adopt(w);
@@ -6702,7 +6730,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
         const removed = await targets(worker, tab, project, me);
         last = { tool: "remove_worker", to: "", before: removed.map((w) => ({ w, was: { ...w } })) };
         await Promise.all(removed.map(async (w) => {
-          if (w.kind === "terminal") throw new Error(`${w.project} (${w.id}) is a terminal session, so Yonder cannot remove it. Close it instead.`);
+          if (w.kind === "terminal" || w.kind === "herdr") throw new Error(`${w.project} (${w.id}) is a terminal session, so Yonder cannot remove it. Close it instead.`);
           if (w.kind) await control("stop", w);
           else await halt(w);
           // The CLI keeps its own sessions. Yonder deletes its logs of the turns.
@@ -6721,44 +6749,36 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
           : { removed: removed.map((w) => w.num), note: "A removed agent cannot come back to the lists." };
       }),
   );
-  // The wiki has one file for each part in docs/wiki/, and index.md lists them, so a call sends one part and not the
-  // whole wiki. The topics in the description come from the index, so Grok can pick a part with no second call. Each
-  // topic is in backticks, because `swap` keeps those: else "voice-agent" reads "voice-task" for a user with that word.
-  const wiki = join(ROOT, "docs/wiki");
-  const topics = SOURCE
-    ? readFileSync(join(wiki, "index.md"), "utf8").replace(/\n {2}/g, " ").match(/^- \[[a-z-]+\]\([a-z-]+\.md\): .*$/gm)?.map((l) => l.replace(/^- \[([a-z-]+)\]\([^)]+\): /, "`$1`: ")) ?? []
-    : [];
-  topics.push("`faq`: the questions and answers of yonder.so, such as the price, the license, the accounts and the devices.");
+  // The user manual has one page for each part (docs/manual/, bridge/manual.ts), so a call sends one page and not the
+  // whole manual. The topics in the description come from its index, so Grok can pick a page with no second call. The
+  // installed app carries the same pages. The wiki (docs/wiki/) is for the people who change the code, so it is not here.
+  const topics = [...manualTopics(), "`faq`: the questions and answers of yonder.so, such as the price, the license, the accounts and the devices."];
   mcp.registerTool(
     "about_yonder",
     {
       description:
-        "The wiki of Yonder: what it is, what it can do, how it works, and the newest changes. " +
-        "Call it before you answer a question about Yonder itself. With no topic, it gives the list of the parts and the newest changes. " +
-        "With a topic, it gives the list and that part." +
-        (topics.length ? ` The topics:\n${topics.join("\n")}` : ""),
-      inputSchema: { topic: z.string().optional().describe("The part of the wiki, such as `voice-agent` or `phone`. Leave it out for the newest changes.") },
+        "The manual of Yonder: what it is, what it can do, how to use each part, and the newest changes. " +
+        "Call it before you answer a question about Yonder itself. With no topic, it gives the list of the topics and the newest changes. " +
+        `With a topic, it gives the list and that page. The topics:\n${topics.join("\n")}`,
+      inputSchema: { topic: z.string().optional().describe("The page of the manual, such as `agents` or `voice`. Leave it out for the newest changes.") },
     },
-    // Read at each call, so that each change to the wiki is live at once, also before a rebuild.
-    // The commits tell if the source is newer than the running app.
+    // Each file is read at each call, so that a change to a page is live at once, also before a rebuild.
     ({ topic }) => {
-      if (!SOURCE) return { content: [{ type: "text", text: `${readFileSync(README, "utf8")}\n\n${readFileSync(FAQ, "utf8")}` }] };
-      const index = readFileSync(join(wiki, "index.md"), "utf8");
-      if (topic === "faq") return { content: [{ type: "text", text: `${index}\n\n${readFileSync(FAQ, "utf8")}` }] };
+      const index = `The topics of about_yonder:\n${topics.join("\n")}`;
+      const text = (body: string) => ({ content: [{ type: "text" as const, text: `${index}\n\n${body}` }] });
       if (topic) {
-        const file = join(wiki, `${topic}.md`);
-        // Only a plain name, so that a topic cannot read a file outside the wiki.
-        const text = /^[a-z-]+$/.test(topic) && topic !== "index" && existsSync(file)
-          ? `${index}\n\n${readFileSync(file, "utf8")}`
-          : `${index}\n\nThe wiki has no topic "${topic}". Call about_yonder again with a topic of the list above.`;
-        return { content: [{ type: "text", text }] };
+        const found = topic === "faq" ? readFileSync(FAQ, "utf8") : manualPage(topic);
+        return text(found ?? `Yonder has no topic "${topic}". Call about_yonder again with a topic of the list above.`);
       }
+      // A downloaded app has no git, so it gives the README and the FAQ.
+      if (!SOURCE) return text(`${readFileSync(README, "utf8")}\n\n${readFileSync(FAQ, "utf8")}`);
+      // The commits tell if the source is newer than the running app.
       const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT }).stdout.toString().trim();
-      const text =
-        `${index}\n\nSource: version ${version(ROOT)}, commit ${git("rev-parse", "--short", "HEAD")}. ` +
-        "If the running app has an older version, the newer changes need a rebuild.\n\n" +
-        `Newest changes:\n${git("log", "-20", "--format=- %s")}`;
-      return { content: [{ type: "text", text }] };
+      return text(
+        `Source: version ${version(ROOT)}, commit ${git("rev-parse", "--short", "HEAD")}. ` +
+          "If the running app has an older version, the newer changes need a rebuild.\n\n" +
+          `Newest changes:\n${git("log", "-20", "--format=- %s")}`,
+      );
     },
   );
   mcp.registerTool(
@@ -7058,7 +7078,7 @@ function server(device = "", brain = "", caller = "", signal = new AbortControll
       ({ ability, args }) =>
         reply(() => useAbility(ability, args ?? {}, device, brain, SCREEN.has(ability) ? 120_000 : 30_000, me)),
     );
-  // The install and the sign-in of the CLIs from the phone (logins.ts), so that a
+  // The install and the sign-in of the CLIs from the phone (runtimes/logins.ts), so that a
   // voice agent can say "Claude Code is signed out, do you want to sign in?" and walk the user through it.
   mcp.registerTool(
     "cli",
@@ -7201,7 +7221,7 @@ const spawnBuild = (install: boolean, log: string) =>
 // the same as HEAD: else the phones would get edits that are not done. The commit of each build is dist/commit.txt.
 // Only the bridge on port 7787 builds: a check on another port (bun run check-bridge) must not build the same dist/.
 // shortcut: reads HEAD every 3 seconds; watch .git/refs if that ever costs.
-const FRONT = ["src", "themes", "public", "index.html", "vite.config.ts", "version.ts", "channel.json", "package.json", "bun.lock", "bridge/talk.md", "bridge/settings"];
+const FRONT = ["src", "voice", "themes", "public", "index.html", "vite.config.ts", "version.ts", "channel.json", "package.json", "bun.lock", "bridge/talk.md", "bridge/settings"];
 const FRONT_LOG = join(CONFIG, "front-build.log");
 let frontBuild: ReturnType<typeof Bun.spawn> | undefined;
 const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: ROOT });
@@ -7552,51 +7572,8 @@ function refreshLogin(dir: string) {
 // stays signed in, and the app shows the usage of each one. Only the live
 // bridge does it, not a check bridge, so a second bridge does not refresh the same folder at the same time.
 if (!TEST) setInterval(() => state.profiles.forEach((p) => p.own && p.cli === "claude" && void usageFor("claude", false, claudeDir(p))), 1_800_000);
-// The login of Claude Code in a folder (`claudeAiOauth`). Linux and Windows keep it in a file, with the same JSON as the
-// Keychain item of the Mac. A profile with its own folder keeps its login in that folder: on the Mac its Keychain item has
-// the first 8 hex digits of the SHA-256 of the folder at the end of the name.
-function storedLogin(dir?: string): { accessToken?: string; expiresAt?: number } | undefined {
-  const root = dir ?? process.env.CLAUDE_CONFIG_DIR ?? join(HOME, ".claude");
-  const file = join(root, ".credentials.json");
-  const service = dir ? `Claude Code-credentials-${new Bun.CryptoHasher("sha256").update(dir).digest("hex").slice(0, 8)}` : "Claude Code-credentials";
-  const keychain = MAC ? Bun.spawnSync(["security", "find-generic-password", "-s", service, "-w"]) : undefined;
-  const login = keychain ? (keychain.exitCode === 0 ? keychain.stdout.toString() : "") : existsSync(file) ? readFileSync(file, "utf8") : "";
-  return login ? JSON.parse(login).claudeAiOauth : undefined;
-}
-async function fetchClaudeUsage(dir?: string): Promise<{ limits: unknown[] } | { error: string }> {
-  try {
-    // A profile with its own folder reads its own login, so the Usage section does not show another account.
-    const oauth = storedLogin(dir);
-    const token = oauth?.accessToken;
-    if (!token) return { error: dir ? "This profile is not signed in." : "Claude Code is not signed in. Run claude, then /login." };
-    if (dir && (oauth?.expiresAt ?? Infinity) < Date.now()) {
-      refreshLogin(dir);
-      return { error: "The sign-in of this profile expired. Yonder refreshes it now." };
-    }
-    const res = await fetch("https://api.anthropic.com/api/oauth/usage", {
-      headers: { authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20" },
-    });
-    if (res.status === 429) return { error: "Anthropic limits how often Yonder can read the usage. Yonder tries again in 5 minutes." };
-    if (res.status === 401 || res.status === 403) {
-      if (dir) refreshLogin(dir);
-      return { error: "The sign-in of Claude Code expired. Run claude, then /login." };
-    }
-    if (!res.ok) {
-      const message = await res.json().then((j) => j?.error?.message, () => undefined);
-      return { error: `Anthropic did not give the usage (${message ?? `error ${res.status}`}). Yonder tries again in 5 minutes.` };
-    }
-    const data = await res.json();
-    const names: Record<string, string> = { session: "Current session", weekly_all: "Week, all models" };
-    return {
-      limits: (data.limits ?? []).map((l: { kind: string; percent: number; resets_at: string | null; scope?: { model?: { display_name?: string } } }) => ({
-        name: names[l.kind] ?? `Week, ${l.scope?.model?.display_name ?? l.kind}`,
-        percent: l.percent,
-        resets_at: l.resets_at,
-      })),
-    };
-  } catch {
-    return { error: "Yonder could not reach Anthropic for the usage. It tries again in 5 minutes." };
-  }
+function fetchClaudeUsage(dir?: string) {
+  return fetchUsage(dir, refreshLogin);
 }
 // The reset time as the app says it (resets in src/App.tsx), in the time zone of this computer.
 function resets(at: string) {
@@ -7631,31 +7608,44 @@ function findIcon(root: string) {
 
 // The slash commands that the prompt box of the app offers: the skills and the custom commands
 // of the user, of the project and of each enabled plugin, then the built-in commands of Claude Code.
-// A background session shows a built-in command on its own screen, so `terminal` opens it in Ghostty.
+// A background session shows a built-in command on its own screen, so `terminal` opens it in the terminal (the Terminal setting).
+// `panel` shows that screen in the app (bridge/panel.ts), with no terminal.
 // An agent of another CLI gets only the skills of that CLI (Cli.skills).
-type Command = { name: string; description: string; terminal?: boolean };
+type Command = { name: string; description: string; terminal?: boolean; panel?: boolean };
 const BUILTINS: Command[] = [
   { name: "btw", description: "Ask a side question. The agent does not stop, and the chat does not keep it." },
   { name: "compact", description: "Make the conversation shorter, to free context." },
+  { name: "context", description: "Show the context use." },
   { name: "init", description: "Write a CLAUDE.md for this project." },
-  { name: "review", description: "Review a pull request." },
   { name: "security-review", description: "Do a security review of the changes on this branch." },
   { name: "code-review", description: "Review the changes for bugs." },
   { name: "simplify", description: "Clean up the changed code." },
+  { name: "doctor", description: "Check the install of Claude Code." },
+  // /model and /effort are not here: their panel sets the default of each new session, and Yonder gives each agent its
+  // own model and effort at each turn (the controls at the top of a chat).
   ...[
-    ["context", "Show the context use."],
-    ["cost", "Show the cost and the usage limits."],
-    ["usage", "Show the usage limits."],
-    ["model", "Change the model."],
-    ["effort", "Change the effort."],
     ["mcp", "Show the MCP servers."],
-    ["memory", "Edit the memory files."],
+    ["usage", "Show the cost and the usage limits."],
     ["status", "Show the version, the model and the account."],
-    ["config", "Open the settings."],
-    ["doctor", "Check the install of Claude Code."],
+    ["config", "Change the settings of Claude Code."],
+    ["permissions", "Change what the agent can do with no question."],
+    ["plugin", "Add, remove and change the plugins."],
+    ["skills", "Show the skills, and turn one on or off."],
+    ["hooks", "Show the hooks."],
+    ["tasks", "Show the background work of the agent."],
+    ["add-dir", "Give the agent one more folder."],
+    ["export", "Copy the conversation, or save it to a file."],
+    ["release-notes", "Show what is new in Claude Code."],
+    ["stats", "Show how much you use Claude Code."],
+    ["help", "Show the help of Claude Code."],
+  ].map(([name, description]) => ({ name, description, panel: true })),
+  // shortcut: these three still open in the terminal. /memory opens a file in the editor of the computer, and nobody
+  // tried the sign-in and the sign-out in a card. Give one `panel` when it works there.
+  ...[
+    ["memory", "Edit the memory files."],
     ["login", "Sign in to an Anthropic account."],
     ["logout", "Sign out of the Anthropic account."],
-  ].map(([name, description]) => ({ name, description: `${description} Opens in Ghostty.`, terminal: true })),
+  ].map(([name, description]) => ({ name, description: `${description} Opens in the terminal.`, terminal: true })),
 ];
 
 // The name and the first sentence of the description in the frontmatter of a SKILL.md or a command file.
@@ -7797,7 +7787,9 @@ async function setRelay(url: string) {
 }
 // The app (stop_bridge in src-tauri/src/main.rs) and install-app stop the bridge with SIGTERM. A signal skips the exit
 // handlers, so the bridge exits by itself: the relay gets a clean close, and the exit handlers stop cloudflared.
-for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void Promise.resolve(relay?.stop("The bridge stopped")).then(() => process.exit(0)));
+// An open panel of the app closes first (bridge/panel.ts), in 3 seconds at most.
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.once(signal, () => void Promise.all([relay?.stop("The bridge stopped"), Promise.race([closePanels(), Bun.sleep(3000)])]).finally(() => process.exit(0)));
 // Yonder Preview, when preview.json is in the folder of Yonder. Without it, the scan still finds the sites for the Mac.
 const preview = startPreview(CONFIG, projects, (req) => connector.handle(req));
 // What yonder.so makes the tunnel of this computer for: the public key of its relay identity, which stays the same, and
@@ -8245,7 +8237,7 @@ Bun.serve({
       // call button (src/App.tsx). `key` is the xAI key alone, for a phone app from before `keys`.
       // `?provider=openai`: a token for an OpenAI call, from the OPENAI_API_KEY of this Mac.
       res = url.searchParams.has("check")
-        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : [])] })
+        ? Response.json({ key: !!dotenv("XAI_API_KEY"), keys: [...Object.entries(VOICE_KEYS).filter(([, name]) => dotenv(name)).map(([id]) => id), ...(hasParakeet() ? ["parakeet"] : []), ...(locate("uv") ? ["pipecat"] : [])] })
         : await token(url.searchParams.get("provider") === "openai");
     } else if (url.pathname === "/car") {
       res = Response.json(await car(url.searchParams.get("zone") ?? "", (url.searchParams.get("screen") ?? "car") as Screen));
@@ -8254,6 +8246,27 @@ Bun.serve({
     } else if (url.pathname === "/claude-usage") {
       const fresh = url.searchParams.has("fresh");
       res = Response.json({ ...(ownDefault() ? {} : await claudeUsage(fresh)), plan: await planUsage(fresh) });
+    } else if (url.pathname === "/panel" && req.method === "POST") {
+      // A panel of Claude Code in the app (bridge/panel.ts). { worker, command } opens the panel of a built-in command,
+      // { worker, keys | text | pick } sends a step to it, { worker, close } closes it, and { worker } reads it.
+      const a = await req.json().catch(() => ({}));
+      res = await findWorker(String(a.worker ?? ""))
+        .then(async (found) => {
+          const w = own(found);
+          if (a.close) await closePanel(w.id);
+          if (a.close || !a.command) {
+            const pick = a.pick && { i: Number(a.pick.i), text: String(a.pick.text) };
+            return panelStep(w.id, { ...(typeof a.keys === "string" && { keys: a.keys }), ...(typeof a.text === "string" && { text: a.text }), ...(pick && { pick }) });
+          }
+          const command = BUILTINS.find((c) => c.panel && `/${c.name}` === a.command);
+          if (!command || w.cli || !w.sessionId) throw new Error(`${String(a.command)} has no panel for agent ${w.num}.`);
+          // As open_in_terminal: a live background session opens with `claude attach`, also while it runs. A finished
+          // session has no process to attach to, so it opens with --resume and its options, as its next turn does.
+          const live = inRoster(w.sessionId);
+          if (!live && w.status === "running") throw new Error(`Agent ${w.num} still runs. Wait until it finishes.`);
+          return openPanel(w.id, [CLAUDE, ...(live ? ["attach", w.sessionId.slice(0, 8)] : ["--resume", w.sessionId, ...options(w)])], w.path, envOf(profileOf(w.profile)), `/${command.name}`);
+        })
+        .then((view) => Response.json(view), (e) => new Response((e as Error).message, { status: 400 }));
     } else if (url.pathname === "/commands") {
       // The slash commands for the prompt box, with the skills of the project at `path`.
       res = Response.json(commands(url.searchParams.get("path"), url.searchParams.get("cli")));
@@ -8408,6 +8421,9 @@ Bun.serve({
     } else if (url.pathname === "/brain") {
       // The brain of a Claude call (bridge/brain.ts): the app hears and speaks, and a Claude Code session decides.
       res = await brainRoute(req, url, (call) => startBrain(CLAUDE, `http://127.0.0.1:${PORT}/mcp`, LATEST.sonnet, call, env, SUMMARIZER, readTalk()));
+    } else if (url.pathname === "/pipecat") {
+      // The Pipecat call (voice/pipecat/): the bridge starts the bot of the call and passes the sound to it and back.
+      res = await pipecatRoute(req, url, CONFIG, env, locate("uv"));
     } else if (url.pathname === "/image" && req.method === "POST") {
       // An image that the user pasted or dropped. The bridge picks the file name and returns the path.
       const ext = IMAGE_TYPES[req.headers.get("content-type") ?? ""];
@@ -8715,7 +8731,7 @@ Bun.serve({
         res = Response.json({ path: CONFIG_FILE });
       } else res = Response.json({ path: CONFIG_FILE, text: existsSync(CONFIG_FILE) ? readFileSync(CONFIG_FILE, "utf8") : "" });
     } else if (url.pathname === "/logins") {
-      // The cards of the Agents tab: the install and the sign-in of each CLI (logins.ts). GET gives them, and starts the
+      // The cards of the Agents tab: the install and the sign-in of each CLI (runtimes/logins.ts). GET gives them, and starts the
       // sign-in of Claude Code when it is installed and not signed in. A missing Claude Code waits for Install on its
       // page, or for an agent that needs it: the user can start with Hermes or another CLI. POST { id, action, code } runs cliLogin. The
       // sign-ins of the profiles show only on their pages.
@@ -8871,6 +8887,15 @@ Bun.serve({
       }
       const model = state.defaultModel !== "auto" ? state.defaultModel : state.models[0] === state.models[1] ? state.models[0] : "auto";
       res = Response.json({ model, defaultModel: state.defaultModel, models: state.models, efforts: state.efforts });
+    } else if (url.pathname === "/compact" && req.method === "POST") {
+      // The PreCompact hook of a worker (ASK): Claude Code starts to compact the conversation. settle ends it.
+      const q = await req.json().catch(() => ({}));
+      const w = state.workers.find((x) => x.sessionId === q.session_id && x.status === "running");
+      if (w) {
+        Object.assign(w, { compacting: Date.now(), activity: "Compacting…", updatedAt: Date.now() });
+        save();
+      }
+      res = Response.json({});
     } else if (url.pathname === "/ask" && req.method === "POST") {
       // The PermissionRequest hook of a worker (ASK). It waits, with no time limit, until the user taps Allow or Deny.
       http.timeout(req, 0);
@@ -8946,7 +8971,11 @@ Bun.serve({
       const start = url.pathname === "/link/start";
       const model = state.defaultModel !== "auto" ? state.defaultModel : state.models[0] === state.models[1] ? state.models[0] : "auto";
       for (const [key, at] of linkSheets) if (Date.now() - at > 10 * 60_000) linkSheets.delete(key);
-      if (isIssueLink(link)) {
+      // The page gives each yonder:// link that it does not handle itself (src/NewTask.tsx), so that a screen older
+      // than this bridge opens a new kind of task link. 404 tells the page that the link is no task link: it shows
+      // nothing. 403 is a task link that the bridge refuses: the page says so.
+      if (!isIssueLink(link) && !isLink(link)) res = Response.json({ error: "not a task link" }, { status: 404 });
+      else if (isIssueLink(link)) {
         // An issue link (the Open in Yonder button of an issue) has no signature and no nonce, so its sheet is kept by its address, and the bridge
         // writes the name and the prompt. The workspace is the one with the name of the repository, else Clef picks it.
         let gh: ReturnType<typeof issueOf> | undefined;
@@ -9241,7 +9270,7 @@ Bun.serve({
         const config = existsSync(join(CONFIG, "phone.json")) ? statSync(join(CONFIG, "phone.json")).mtimeMs : 0;
         // `channel`: where this environment comes from, dev for a bridge that runs from the source folder, else the
         // channel of its install (channel.json). Settings shows it next to the version.
-        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, ghostty: hasGhostty(), building: rebuild?.exitCode === null || updating, ready: readyVersion });
+        res = Response.json({ build, needs, code, css, testflight, config, channel: SOURCE ? "dev" : updateChannel(), shell: shellChanged(), platform: process.platform, terminal: terminalName(chosenTerminal()), building: rebuild?.exitCode === null || updating, ready: readyVersion });
       } else {
         const html = readFileSync(join(dist, "index.html"), "utf8");
         const asset = (re: RegExp) => readFileSync(join(dist, re.exec(html)![1]), "utf8");
@@ -9327,14 +9356,17 @@ async function update(now = false) {
   // rollback. 204 is no update. With no answer, the static file of the copies from before it; the query gets past
   // the cache of Cloudflare.
   const platform = WINDOWS ? "windows" : "linux";
+  // `build`: the version that the user picked in Settings. latest-<platform>.txt gives only the newest, so a pick asks
+  // only the server.
+  const want = config().build ?? "";
   const answer =
-    (await fetch(`${UPDATES.server}/${updateChannel()}/${platform}?id=${installId()}&v=${have}`).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
-    (await fetch(`${DOWNLOADS}/latest-${platform}.txt?${Date.now()}`).then((r) => (r.ok ? r.text() : undefined), () => undefined));
+    (await fetch(`${UPDATES.server}/${updateChannel()}/${platform}?id=${installId()}&v=${have}&want=${encodeURIComponent(want)}`).then((r) => (r.status === 204 ? "" : r.ok ? r.text() : undefined), () => undefined)) ??
+    (want ? undefined : await fetch(`${DOWNLOADS}/latest-${platform}.txt?${Date.now()}`).then((r) => (r.ok ? r.text() : undefined), () => undefined));
   if (answer === undefined) throw new Error(`${DOWNLOADS} gave no version.`);
   // Only a newer version, or an older one that the server marks as a rollback: a test install from $env:YONDER_ZIP
   // stays, and does not go back to the release a minute later.
   const latest = accept(answer, have);
-  if (!latest) return;
+  if (!latest) return void (readyVersion = "");
   if (!now) return void (readyVersion = latest);
   updating = true;
   console.log(`Updating Yonder ${have || "(no version)"} to ${latest}`);

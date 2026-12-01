@@ -31,6 +31,7 @@ import { GROK_VOICES, hasVoiceKey, syncAudio, VOICE_PROVIDERS, voiceProvider, ty
 import { find } from "./find";
 import { setWord, swap, word } from "./names";
 import { syncPhoneConfig } from "./phone-config";
+import { enterPlayground, leavePlayground, playground } from "./playground";
 import { ScreenSettings } from "./Looks";
 import { shown } from "./look";
 import { type Section, type Setting, yonder } from "./api";
@@ -181,7 +182,8 @@ export function OnOff({ value, onChange, label, title }: { value: boolean; onCha
 // `custom` control, from `parts`. Rows with the same `group` share one box, with the help of the last one under it. So a
 // new setting is one entry of the schema, with no new build, as the Settings of VS Code.
 function SchemaRows({ schema, section, parts = {}, onSet }: { schema: Setting[]; section: string; parts?: Record<string, ReactNode>; onSet: (key: string, value: unknown) => void }) {
-  const shown = schema.filter((s) => s.section === section && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp));
+  // A copy built from the source (channel "dev") updates from its source, so a picked build does nothing there.
+  const shown = schema.filter((s) => s.section === section && !(s.only === "phone" && !phone) && !(s.only === "mac" && !macApp) && !(s.key === "build" && channel === "dev"));
   const boxes: Setting[][] = [];
   for (const s of shown) {
     const last = boxes.at(-1);
@@ -234,7 +236,7 @@ function SchemaControl({ s, onSet }: { s: Setting; onSet: (key: string, value: u
   const number = s.control === "number";
   const list = s.control === "list";
   return (
-    <input className="field-input" type={number ? "number" : "text"} min={s.min} max={s.max} step={s.step} aria-label={s.label} autoCorrect="off" autoCapitalize="off" spellCheck={false}
+    <input className="field-input" type={number ? "number" : "text"} min={s.min} max={s.max} step={s.step} placeholder={s.placeholder} aria-label={s.label} autoCorrect="off" autoCapitalize="off" spellCheck={false}
       value={list ? (Array.isArray(draft) ? draft.join(", ") : "") : String(draft ?? "")}
       onChange={(e) => setDraft(list ? e.target.value.split(",").map((x) => x.trim()) : e.target.value)}
       onBlur={() => set(number ? Number(draft) : list ? (draft as string[]).filter(Boolean) : draft)} />
@@ -402,6 +404,7 @@ const INDEX: Entry[] = [
   { section: "appearance", name: "Styles", words: "screen style styles theme look gallery sample terminal omarchy playful big button dashboard default reset undo ui" },
   { section: "appearance", name: "Custom themes", words: "custom own theme screen build make ui design fork mine versions roll back rollback delete" },
   { section: "appearance", name: "Color", words: "colour accent tint primary default orange green teal blue violet pink custom" },
+  { section: "appearance", name: "Try the demo", words: "demo playground sample agents preview example tour leave" },
   { section: "appearance", name: "Context text", row: "Context tab", words: "chat font size text larger smaller bigger typeface serif mono rounded markdown" },
   { section: "superuser", name: "Voice", words: "grok liora eve ara rex speaker sound everyone", superuser: true },
   { section: "superuser", name: "Spend", words: "money cost xai credit bill price", superuser: true },
@@ -914,7 +917,7 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
     setTools((list) => list.map((x) => (x.id === t.id ? { ...x, busy: true, error: undefined } : x)));
     await yonder.tools.install(t.id).then(setTools, loadTools);
   };
-  // Add an agent: any agent of the ACP registry (bridge/registry.ts). The bridge downloads it and runs it, so the user
+  // Add an agent: any agent of the ACP registry (bridge/runtimes/acp/registry.ts). The bridge downloads it and runs it, so the user
   // confirms first, and its row shows at once.
   const [registry, setRegistry] = useState<{ id: string; name: string; description: string; added: boolean }[]>([]);
   const [joining, setJoining] = useState<string[]>([]);
@@ -1794,6 +1797,13 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
             </div>
           </div>
         </div>
+        {/* The whole app with sample agents, to see a look on each state (src/playground/). */}
+        <div className="group">
+          <button className="row nav" onClick={playground ? leavePlayground : () => enterPlayground()}>
+            <span>{playground ? "Leave the demo" : "Try the demo"}</span>
+            <Icon name="forward" size={16} />
+          </button>
+        </div>
           <ScreenSettings onPreview={onClose} />
           {(["chat"] as Part[]).map((part) => (
             <Fragment key={part}>
@@ -1934,8 +1944,8 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           </>
         )}
         {/* The realtime voice model of the calls: only the providers whose key is in the .env of the computer (`keys` of
-            /token?check). The next call uses it. Four choices do not fit beside a name, so the control has the full
-            width of its group. */}
+            /token?check). The next call uses it. The choices do not fit beside a name, so the control has the full
+            width of its group. Pipecat is on offer when the computer has uv. */}
         <h2 className="page-section">Model</h2>
         <div className="group">
           {(Object.keys(VOICE_PROVIDERS) as VoiceProvider[]).some(hasVoiceKey) ? (

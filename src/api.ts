@@ -20,7 +20,7 @@ export type CallState = { phase: string; since?: number; muted: boolean; availab
 // One setting of the schema of the Settings (bridge/settings/), with its value, and one section, a page of the Settings.
 export type Setting = {
   key: string; label: string; section: string; control: string; type?: string; default?: unknown; store?: "config" | "phone" | "claude" | "keys"; help?: string; words?: string;
-  group?: string; options?: { value: string; label: string }[]; min?: number; max?: number; step?: number; component?: string; only?: "phone" | "mac"; value?: unknown;
+  group?: string; options?: { value: string; label: string }[]; min?: number; max?: number; step?: number; component?: string; only?: "phone" | "mac"; placeholder?: string; value?: unknown;
 };
 export type Section = { id: string; name: string; icon: string; only?: "phone" | "mac"; superuser?: boolean; home?: boolean };
 export type Turn = { who: string; text: string; [more: string]: unknown };
@@ -106,6 +106,9 @@ const icons = new Map<string, Promise<string>>();
 // The fetch of the computer of an agent: the bridge of this computer, or the link of another computer (`link.fetch` of
 // LinkOf in App.tsx), so the chat of an agent on another Mac comes from that Mac.
 type Via = typeof bridgeFetch;
+// The panel of a session as the bridge reads it (bridge/panel.ts): its lines, the chosen one (`on`), the keys that it
+// names, and `input` when it takes text.
+export type PanelView = { open: boolean; lines: { text: string; on?: boolean }[]; hints: { label: string; keys: string }[]; input?: boolean };
 // A command of the native shell (src-tauri, the phone apps), with the same arguments and answer as invoke.
 const shellCommand = <T = unknown>(name: string) => (args?: InvokeArgs, options?: InvokeOptions) => invoke<T>(name, args, options);
 
@@ -190,6 +193,10 @@ export const yonder = {
     commands: (path: string, cli = "", via: Via = bridgeFetch) => via(`/commands?path=${q(path)}&cli=${cli}`).then((r) => r.json()),
     // The whole input and output of one tool call of a chat. It fails when the bridge has no such call.
     tool: (worker: string, id: string, via: Via = bridgeFetch) => via(`/tool?worker=${q(worker)}&id=${q(id)}`).then((r) => (r.ok ? r.json() : Promise.reject())),
+    // A panel of Claude Code, such as /mcp (src/Panel.tsx): { command } opens it, { keys }, { text } and { pick } send a
+    // step, { close } closes it, and {} reads it. It fails with the reason when the bridge has no panel for the command.
+    panel: (worker: string, action: object, via: Via = bridgeFetch): Promise<PanelView> =>
+      via("/panel", post({ worker, ...action })).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.text().catch(() => "")) || `The bridge answered ${r.status}`)))),
   },
   // The attachments of the composer: the bridge keeps each one in a file for the agent. Each gives the answer of the
   // bridge, with the `path` of the file, or the reason as text when it fails.
@@ -307,7 +314,7 @@ export const yonder = {
     list: () => bridgeFetch("/tools").then((r) => r.json()),
     install: (id: string) => bridgeFetch("/tools", post({ id })).then((r) => r.json()),
   },
-  // The agents of the ACP registry (bridge/registry.ts), and the add of one. Add gives the answer of the bridge.
+  // The agents of the ACP registry (bridge/runtimes/acp/registry.ts), and the add of one. Add gives the answer of the bridge.
   agents: {
     registry: () => bridgeFetch("/agents/registry").then((r) => r.json()),
     add: (id: string) => bridgeFetch("/agents/add", post({ id })),

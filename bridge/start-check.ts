@@ -121,6 +121,13 @@ try {
   };
   const tools = (await client.listTools()).tools.map((t) => t.name);
   assert(["start_worker", "message_worker", "list_workers", "get_worker", "close_worker", "list_workspaces", "get_usage"].every((t) => tools.includes(t)), `lists ${tools.length} tools`);
+  // about_yonder gives a page of the user manual (bridge/manual.ts), and names the topics for a topic that it does not have.
+  const about = async (topic: string) => ((await client.callTool({ name: "about_yonder", arguments: { topic } })).content as { text: string }[])[0].text;
+  assert((await about("workspaces")).includes('"workspaces"'), "about_yonder gives the manual page of the workspaces, with the format of config.json");
+  const setup = await about("setup");
+  assert(["macOS", "Windows", "Linux", "iPhone", "Android"].every((p) => setup.includes(`# Set up Yonder on ${p === "iPhone" ? "the iPhone" : p}`)), "about_yonder gives the setup page of each platform for the topic setup");
+  const none = await about("constructor");
+  assert(none.includes('has no topic "constructor"') && none.includes("`agents`"), "about_yonder names its topics for a topic that it does not have");
   const whole = await call("list_workers", { full: true });
   assert(Array.isArray(whole), "list_workers answers with a list");
   // With no arguments, the counts of the tabs and a short list, small enough for a voice call.
@@ -241,6 +248,11 @@ try {
   assert(linkSheet.ok && JSON.parse(linkText).folder === LINKS && JSON.parse(linkText).prompt === "Say hello." && !linkText.includes(LINK_KEY), "/link gives the sheet of a signed link, with no key");
   assert((await link("/link", good.replace(/sig=[0-9a-f]+/, `sig=${"0".repeat(64)}`))).status === 403, "/link refuses a bad signature");
   assert((await link("/link/start", make(LINK_KEY, "site.example", LINKS, "Link task", "Say hello."))).status === 403, "/link/start refuses a link with no open sheet");
+  // The page gives each link that it does not handle itself, so the bridge tells a link that is no task link (404) from
+  // a task link that it refuses (403), and an issue link needs no newer screen.
+  const issueSheet = await link("/link", `yonder://issue?url=${encodeURIComponent("https://github.com/heyyonder/yonder/issues/34")}`).then((r) => r.json());
+  assert(issueSheet.name === "Issue 34" && issueSheet.signed === false, "/link gives the sheet of an issue link");
+  assert((await link("/link", "yonder://later?x=1")).status === 404 && (await link("/link", "yonder://issue?url=https%3A%2F%2Fexample.com")).status === 403, "/link answers 404 for a link that is no task link, and 403 for a task link that it refuses");
 
   // The call key and the bar module of Omarchy (omarchy/yonder).
   const status = await fetch(`http://127.0.0.1:${PORT}/status`).then((r) => r.json());

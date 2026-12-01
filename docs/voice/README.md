@@ -4,6 +4,14 @@ Voice is an optional module of Yonder. Without it, you chat with your
 agents. With it, you also talk to them in a call: a voice agent hears the
 task, starts an agent, and tells you the result.
 
+A call starts only on the phone. A computer has no call button. The
+iPhone also has Talk buttons outside the app. The control "Talk to
+Yonder" is for Control Center and the Action button (iOS 18). A round
+widget is for the Lock Screen. Siri starts a call with "Talk to Yonder".
+
+`~/.config/yonder/talk.md` holds how the voice talks. To change it, ask
+in a call, such as "talk shorter", or edit the file.
+
 The voice module is pluggable. You choose where the speech runs and which
 model talks: a model in the cloud with your own key, models on your own
 computer, or a voice system that you build yourself.
@@ -34,7 +42,7 @@ flowchart LR
 | Grok realtime (xAI) | xAI cloud, with your own key | Built | [Grok](grok.md) |
 | OpenAI, ElevenLabs, Claude | Their cloud, with your own key | Built | [Other cloud models](cloud.md) |
 | Speech on your own computer | Your Mac, Linux PC or phone | Dictation built, local calls planned | [Local speech](local.md) |
-| Pipecat | Your own computer or server | Planned | [Pipecat](pipecat.md) |
+| Pipecat | Your own computer | Built | [Pipecat](pipecat.md) |
 | Your own voice system | Anywhere | Built: any MCP client | [Your own system](custom.md) |
 
 ## Speech to text without a call
