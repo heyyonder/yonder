@@ -118,7 +118,7 @@ try {
   await shot("plugins.png");
   await click(".row.nav", "Echo");
   const labels = "[...document.querySelectorAll('.page .page .page .group .row > span:first-child')].map((s) => s.firstChild.textContent.trim()).join(',')";
-  await until(`${labels} === 'Version,Speech to text,Voice,Brain,API key'`, "the page of the plugin shows its version and its rows");
+  await until(`${labels} === 'Installed,Version,Speech to text,Voice,Brain,API key'`, "the page of the plugin shows its version and its rows");
   assert(await page("[...document.querySelectorAll('.page .page .page .field-input')].some((i) => i.value === 'deepgram')"), "a line of .env shows as the value of its row");
   assert(await page("[...document.querySelectorAll('.page .page .page .row')].some((r) => r.textContent.includes('0.3.0'))"), "the page shows the version of plugin.json");
   await shot("plugin-page.png");
@@ -128,9 +128,9 @@ try {
   await page("(() => { const i = document.querySelector('.page .page .page input[type=password]'); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'sk-echo'); i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); return true })()");
   await until(() => readFileSync(join(CONFIG, ".env"), "utf8").includes("ECHO_API_KEY=sk-echo"), "a secret row saves its value as a line of .env");
   assert(!readFileSync(join(CONFIG, "config.json"), "utf8").includes("sk-echo"), "the secret is not in config.json");
-  const tools = (body?: object) => fetch(`http://127.0.0.1:${PORT}/tools`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()) as Promise<{ id: string; plugin?: { update: boolean; remove: boolean; voice: boolean } }[]>;
+  const tools = (body?: object) => fetch(`http://127.0.0.1:${PORT}/tools`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()) as Promise<{ id: string; folder?: { update: boolean; remove: boolean; voice: boolean } }[]>;
   const echo = (await tools()).find((t) => t.id === "echo");
-  assert(echo?.plugin?.voice && echo.plugin.remove && !echo.plugin.update, "a folder that a person put there has Remove, and no Update");
+  assert(echo?.folder?.voice && echo.folder.remove && !echo.folder.update, "a folder that a person put there has Remove, and no Update");
   await tools({ id: "../plugins/echo", action: "remove" });
   assert(existsSync(join(CONFIG, "plugins/echo")), "Remove takes only the ID of a plugin folder");
   await tools({ id: "echo", action: "remove" });
