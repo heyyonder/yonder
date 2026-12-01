@@ -21,12 +21,12 @@ const clamp = (v: unknown, min: number, max: number, whole = false) => {
 export function readOrb(doc: unknown): OrbValues {
   const d = (doc && typeof doc === "object" ? doc : {}) as Record<string, unknown>;
   const waves = (Array.isArray(d.waves) ? d.waves : [])
-    .slice(0, 4)
     .map((w): Wave | undefined => {
       const [n, size, speed] = Array.isArray(w) ? [clamp(w[0], 1, 8, true), clamp(w[1], 0, 6), clamp(w[2], -3, 3)] : [];
       return n === undefined || size === undefined || speed === undefined ? undefined : [n, size, speed];
     })
-    .filter((w) => w !== undefined);
+    .filter((w) => w !== undefined)
+    .slice(0, 4);
   return {
     rings: (clamp(d.rings, 1, 2, true) ?? ROUND.rings) as 1 | 2,
     glow: clamp(d.glow, 0, 3, true) ?? ROUND.glow,
