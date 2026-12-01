@@ -164,8 +164,9 @@ terminal whose program reports its state with OSC 7501 shows as an agent of the 
   a plugin needs five interfaces of the core: start a worker with a profile, a schedule and an owner; the end of a
   run; a web route (`/hook/`, also through the relay); a push; and its own state on disk.
 - **The interface has more than these five things today.** The module also reads the agents (the run of a schedule
-  and the hold on sleep), the profile and the runner of a schedule, the workspaces, the relay address, the environment
-  of a script, and three text helpers. The bridge keeps the knowledge of profiles, CLIs and workspaces, so a plugin
+  and the hold on sleep), and it writes their queue and their retries (an event that waits, a retry). It also reads
+  the profile and the runner of a schedule, the workspaces, the relay address, the environment of a script, and three
+  text helpers. The bridge keeps the knowledge of profiles, CLIs and workspaces, so a plugin
   needs these answers from the bridge too.
 - **The end of a run is a call in `settle`, not an event.** `settle` reads the retry and the "bad" verdict at once,
   for the close and the text of the push. A plugin in its own program must answer before that push.
