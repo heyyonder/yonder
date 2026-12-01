@@ -43,13 +43,13 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, shown as shownLook, tabsOf, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
 import { PreviewBar } from "./Looks";
 import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
-import { bridgeToken, chime, hasVoiceKey, isVoicePlugin, locate, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
+import { bridgeToken, chime, hasVoiceKey, isVoicePlugin, locate, log, openMic, pinProvider, PRICE_PER_MINUTE, setVoiceKeys, startCall, syncAudio, voiceProvider, type Call } from "./voice";
 import { abilityNames, runAbility } from "./abilities";
 import { NewTaskHost } from "./NewTask";
 
@@ -171,10 +171,17 @@ let listed = false;
 // computer. A link only opens a view, so it needs no check. It can come before the first list of the agents, so it waits
 // here.
 let linkedAgent = "";
+// A yonder://marketplace?entry=<owner>/<name> link, such as Install on yonder.so, opens Settings › Marketplace on the
+// page of that entry. Any web page can open such a link, so it only opens a view and never installs
+// (docs/wiki/marketplace.md). The page takes it here, because the bridge blocks a link of a kind that it does not know.
+let linkedEntry: string | undefined;
 let openLinked = () => {};
 addEventListener("yonder:opened", (e) => {
-  for (const url of (e as CustomEvent<string[]>).detail ?? [])
-    if (typeof url === "string" && url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+  for (const url of (e as CustomEvent<string[]>).detail ?? []) {
+    if (typeof url !== "string") continue;
+    if (url.startsWith("yonder://agent?")) linkedAgent = new URL(url).searchParams.get("id") ?? "";
+    linkedEntry = marketLink(url) ?? linkedEntry;
+  }
   openLinked();
 });
 // Copy Link, in the three dots of an agent and in the right-click menu of its row. A new agent has its session ID a second
@@ -1574,7 +1581,7 @@ export function App() {
         callRef.current = null;
         setMuted(false);
         setPhase("idle");
-        chime(false);
+        chime(false, undefined, `the call ended${reason ? `: ${reason}` : ""}`);
         // A call that lost the network after 20 s starts again once a minute at most, so a walk does not end in
         // silence: about 3% of calls end with code 1006. A second drop within the minute shows the error.
         // shortcut: matches the words of the error in startCall; give onEnd a code if those words change.
@@ -1825,6 +1832,8 @@ export function App() {
   };
   // The open settings: true for the list of the sections, or the ID of the section that opens first.
   const [settings, setSettings] = useState<boolean | string>(false);
+  // A Marketplace link opens the Settings again from the start, also when they are open on another page.
+  const [settingsKey, setSettingsKey] = useState(0);
   // The new agent of the key of the voice note waits here for `settings`: the settings record keys, also right ⌥.
   useEffect(() => {
     if (!inTauri || opened || !online || settings) return;
@@ -2040,6 +2049,11 @@ export function App() {
   // The agent of a link (linkedAgent): of this computer, or else of another computer, as a tap on its row there.
   useEffect(() => {
     openLinked = () => {
+      if (linkedEntry !== undefined) {
+        setSettingsKey((k) => k + 1);
+        setSettings(linkedEntry ? `marketplace:${linkedEntry}` : "marketplace");
+        linkedEntry = undefined;
+      }
       const id = linkedAgent;
       if (!id || !listed) return;
       linkedAgent = "";
@@ -3875,6 +3889,7 @@ export function App() {
       )}
       {settings && (
         <Settings
+          key={settingsKey}
           theme={theme}
           setTheme={setTheme}
           keys={keys}
@@ -6650,7 +6665,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
       if ((e.key !== "Enter" && e.key !== "Escape") || (e.target as Element).closest?.(".menu-layer")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Escape") (cancel(), chime(false), on.current.onDrop());
+      if (e.key === "Escape") (cancel(), chime(false, undefined, "Escape in the talk view"), on.current.onDrop());
       else if (phase === "on") stop();
     };
     window.addEventListener("keydown", key, true);
@@ -6690,7 +6705,7 @@ function useDictation(handlers: { onText(text: string): void; onDone(text: strin
   }, []);
   useEffect(() => void (calling && cancel()), [calling]);
   // A back or the Cancel button closes the view while the microphone is on: the end chime of a call plays.
-  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false))), []);
+  useEffect(() => () => void (run.current++, rec.current && (rec.current.cancel(), chime(false, undefined, "the talk view closed while it listened"))), []);
   return { phase, away, levels, start, stop };
 }
 
