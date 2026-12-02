@@ -377,15 +377,15 @@ const storeUrl = (version = "") =>
       : `https://download.yonder.so/Yonder${version && `-${version}`}.apk`;
 // The APK copy downloads and installs its update itself (Updater.kt). An older APK and the Play copy open the link.
 export const selfUpdate = android && !!shell?.install && !shell.play?.();
-const silentApk = () => !!shell?.silent?.();
+export const silentApk = () => !!shell?.silent?.();
 const fetchApk = (url: string) => shell?.fetch?.(url);
 // `silent`: no dialog, only in the background, because the install ends the app.
 const installApk = (url: string, silent: boolean) => shell?.install?.(url, silent);
-// A tap on Update asks the update server again, as the Mac does at a click, and installs the version of that answer.
-// False: no newer APK.
-export async function installStore() {
+// A tap on Update and rebuild_app ask the update server again, as the Mac does at a click, and install the version of
+// that answer. False: no newer APK.
+export async function installStore(silent = false) {
   const fresh = selfUpdate ? await storeUpdate() : undefined;
-  if (fresh) installApk(fresh.url, false);
+  if (fresh) installApk(fresh.url, silent);
   return !!fresh;
 }
 // The version that the background install tried in this run of the app, so a failed install does not repeat.

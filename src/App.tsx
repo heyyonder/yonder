@@ -16,7 +16,7 @@ import { ActionSheet, ask as nativeAsk, AskHost } from "./ask";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { android, loadOrbs, orbs as savedOrbs, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, play, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
-import { accept, channel, count as buildCount, forHost, terminal, installed, installStore, platform, running, selfUpdate, useFront } from "./front";
+import { accept, channel, count as buildCount, forHost, terminal, installed, installStore, platform, running, selfUpdate, silentApk, useFront } from "./front";
 import { Empty } from "./Empty";
 import { find, places } from "./find";
 import { pastePlan } from "./paste";
@@ -1452,8 +1452,11 @@ export function App() {
   // `rebuild_app` (by voice, by an agent or from another device) also installs the newest Mac app of a copy from
   // yonder.so, as a click on Update does. The install waits until no call is live (install in src-tauri/src/main.rs).
   // A copy from the source gets no version here: its native update is the rebuild of rebuild_app.
+  // The Android APK installs its newest version too (Updater.kt): with no dialog when the app is in the background and
+  // Android allows it, else after one tap on Update in the dialog of Android.
   useEffect(() => {
     if (install && inTauri && !phone) void yonder.native.checkUpdate().then((v) => v && (accept(), yonder.native.installUpdate()), () => {});
+    if (install && selfUpdate) void installStore(document.hidden && silentApk());
   }, [install]);
 
   // The update button gets the newest version as rebuild_app does by voice: a reload of the front end, or a rebuild
