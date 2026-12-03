@@ -163,6 +163,8 @@ and `ios/src/lib.rs`.
 - **No source code goes up.** The build deletes the source maps after their upload, so the bridge serves none.
 - **A test page sends nothing**: a page on a port other than 7787 with no Tauri, and a page that Playwright drives
   (`navigator.webdriver`). Else a probe of an agent sends false errors.
+- **The Android app sends nothing on Firebase Test Lab** (`YonderApp.kt`). The pre-launch test of Google Play runs
+  there on emulators, whose own graphics crash with no frame of the app.
 - **Each expected state of the user gets a pattern in `ignoreErrors`**, such as no microphone permission. An issue
   that an agent only resolves in Sentry comes back on its next event.
 - **Not covered: crashes of Swift and Objective-C code** (CarPlay, the Live Activity, the share sheet, the Watch
