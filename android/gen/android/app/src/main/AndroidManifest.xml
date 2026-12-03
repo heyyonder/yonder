@@ -61,7 +61,7 @@
         </provider>
 
         <!-- Sentry. No traces and no replays. The DSN comes from SENTRY_DSN at build time (build.gradle.kts). An empty
-             DSN turns sentry-android off. YonderApp.kt starts it, but not on Firebase Test Lab. -->
+             DSN turns sentry-android off. YonderApp.kt starts it, but not on an emulator. -->
         <meta-data
           android:name="io.sentry.dsn"
           android:value="${sentryDsn}" />
