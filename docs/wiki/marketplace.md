@@ -204,6 +204,10 @@ speech in `src/Settings.tsx`, and `bridge/speech-e2e.ts` (#117).
 - **A model from OpenRouter gives the words only at the end.** OpenRouter takes one file for each request, so the bridge
   gathers the parts and sends one WAV, as for whisper.cpp. A call needs the words while the user talks, so a call keeps
   the default, as for whisper. Parakeet v3 is `live` on this Mac, and not from OpenRouter.
+- **Deepgram Nova-3 comes from OpenRouter (`deepgram/nova-3`), not with a key of Deepgram.** So the one key of OpenRouter
+  serves each speech model of the cloud, and the bridge has no second service with its own address and key. OpenRouter has
+  no stream for it, so its words come at the end too. Limit: Deepgram itself streams, so the words could show while the
+  user talks. The row `deepgram` of Settings › Voice, with `DEEPGRAM_API_KEY`, still streams for a user who picked it.
 - **The request form of OpenRouter is the form that made the samples of yonder.so:** JSON with the sound in base64
   (`input_audio`), and JSON with `input`, `voice` and `response_format: "wav"` for a voice. The pages of the API
   reference answered 404 when this was built.
