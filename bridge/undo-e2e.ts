@@ -1,7 +1,7 @@
 // The end-to-end check of ⌘Z on the Mac: `bun bridge/undo-e2e.ts`. It needs Chrome for Testing, so GitHub does not run
 // it. It uses no credits: a test bridge with fake agents, and CDP sends each request of the page for 127.0.0.1:7787 to
-// the test bridge. It checks: ⌘Z brings back an agent that a close moved to the Closed tab, a text field with text
-// keeps ⌘Z for its text, and ⌘Z with nothing to undo does nothing.
+// the test bridge. It checks: ⌘Z brings back an agent that ⌘↩ moved to the Closed tab, a focused text field keeps
+// ⌘Z for its text, ⌘Z on the Canvas tab leaves agents alone, and ⌘Z with nothing to undo does nothing.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -118,19 +118,34 @@ try {
   await page(`[...document.querySelectorAll('.tablist [role=tab]')].find((t) => t.textContent.includes('Done')).click()`);
   await until(`${row("Hero copy")} && ${row("Price table")}`, "the two test agents show on the Done tab");
 
-  // The voice closes agent 1, as "close 1" does.
+  // ⌘↩ on the row of agent 1 closes it, as the check of the row does.
   const voice = new Client({ name: "voice", version: "0.1.0" });
   await voice.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${PORT}/mcp`)));
-  await voice.callTool({ name: "close_worker", arguments: { worker: "1" } });
-  await until(`!${row("Hero copy")}`, "the close moves agent 1 off the Done tab");
+  await page(`[...document.querySelectorAll('.panel:not([hidden]) .worker.row')].find((r) => r.textContent.includes('Hero copy')).focus()`);
+  await key("Enter", true);
+  await until(`!${row("Hero copy")}`, "⌘↩ moves agent 1 off the Done tab");
+  assert((await status("Hero copy")) === "closed", "agent 1 is closed on the bridge");
   await shot("1-closed.png");
 
-  // A text field with text keeps ⌘Z for its own text.
-  await page("(() => { const i = document.createElement('input'); i.id = 'text'; i.value = 'draft'; document.body.append(i); i.focus(); })()");
+  // A focused text field keeps ⌘Z for its own text, also when it is empty.
+  for (const value of ["draft", ""]) {
+    await page(`(() => { const i = document.createElement('input'); i.id = 'text'; i.value = '${value}'; document.body.append(i); i.focus(); })()`);
+    await key("z", true);
+    await Bun.sleep(800);
+    assert((await status("Hero copy")) === "closed", `⌘Z in a text field with "${value}" undoes nothing`);
+    await page("document.getElementById('text').remove()");
+  }
+
+  // The Canvas tab has no agents, so ⌘Z there leaves the close.
+  await page(`[...document.querySelectorAll('.tablist [role=tab]')].find((t) => t.textContent.includes('Canvas')).click()`);
+  await Bun.sleep(500);
+  await page("document.activeElement?.blur()");
   await key("z", true);
   await Bun.sleep(800);
-  assert((await status("Hero copy")) === "closed", "⌘Z in a text field with text undoes nothing");
-  await page("document.getElementById('text').remove(); document.body.focus()");
+  assert((await status("Hero copy")) === "closed", "⌘Z on the Canvas tab leaves the close of an agent");
+  await page(`[...document.querySelectorAll('.tablist [role=tab]')].find((t) => t.textContent.includes('Done')).click()`);
+  await Bun.sleep(500);
+  await page("document.activeElement?.blur()");
 
   // ⌘Z outside a text field takes the close back.
   await key("z", true);

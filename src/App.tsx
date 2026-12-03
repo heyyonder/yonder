@@ -2930,16 +2930,18 @@ export function App() {
     yonder.tool("undo").then(() => yonder.mice.all().then(showWorkers), (e) => setError((e as Error).message));
     // A deleted app comes back on the next load of the Canvas tab (5 seconds).
   });
-  // ⌘Z on the Mac takes back the last close, complete or remove at once, as Undo does in the Finder. A text field with
-  // text keeps ⌘Z for its own text.
+  // ⌘Z on the Mac takes back the last close or complete at once, as Undo does in the Finder, with the limits of the
+  // shake: only on the lists and the Canvas tab, and only for what moved. A text field keeps ⌘Z for its own text.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!e.metaKey || e.shiftKey || e.altKey || e.ctrlKey || e.key.toLowerCase() !== "z") return;
-      const el = document.activeElement as HTMLInputElement | null;
-      if (el?.closest("[contenteditable=true], select, [role=dialog]") || (el?.matches("input, textarea") && el.value)) return;
+      if (!e.metaKey || e.shiftKey || e.altKey || e.ctrlKey || e.key.toLowerCase() !== "z" || !(onList.current || onApps.current)) return;
+      if (document.activeElement?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
       e.preventDefault();
-      // A removed agent cannot come back, and the undo then says so.
-      yonder.tool<NonNullable<typeof undoing>>("undo", { check: true }, 0).then((u) => (u.app || u.agents.length) && undoRef.current(), () => {});
+      yonder.tool<NonNullable<typeof undoing>>("undo", { check: true }, 0).then((u) => {
+        const to = u.tool === "close_worker" ? "closed" : u.tool === "complete_worker" ? "completed" : "";
+        const moved = u.tool === "remove_app" ? onApps.current && u.app : onList.current && u.agents.some((a) => to && tabOf(a as Worker) !== to);
+        if (moved) undoRef.current();
+      }, () => {});
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
