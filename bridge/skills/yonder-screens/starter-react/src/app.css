@@ -1,0 +1,42 @@
+/* Only the variables of the theme for the colors, so the page follows the light and the dark look. The kit of Yonder
+   (y-page, y-bar, y-row, y-tabs ...) is in the page already. */
+/* The root of React takes the full height, so y-page puts the tabs at the bottom. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+.menu {
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  cursor: default;
+  outline: none;
+}
+.menu-item[data-highlighted] {
+  background: var(--hover);
+}
+.approval {
+  margin: 8px 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.approval-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
