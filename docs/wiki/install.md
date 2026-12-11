@@ -16,7 +16,9 @@ The code: `src/front.ts`, `src/screen.ts`, `src/link.ts`, `version.ts`, `updates
   install. So a switch between two computers with different builds costs one download and one load at a quiet
   moment, and a screen that failed stays marked. A bundle is not signed yet, so each paired computer that the phone
   uses can run its code on the phone (SECURITY.md). A phone with an older screen keeps the old rule until it loads
-  a screen with this change once.
+  a screen with this change once. Limit: the build is the count of the commits, so a branch and `dev` can both
+  be `3.0.N` with other code. The phone then keeps the screen that runs after a switch, and a bad mark of one
+  also holds the other, until a commit makes the counts differ.
 - **A new screen loads only at a quiet moment, so a phone in use can run an old screen for a long time.** The
   phone loads it in the background, and in front only under the native cover, which is on iOS 26 only. A page of
   the Settings, a dialog or a list that is not at its top also holds it, in the background too. So an iPhone on
@@ -25,7 +27,7 @@ The code: `src/front.ts`, `src/screen.ts`, `src/link.ts`, `version.ts`, `updates
 - **So the phone says that a new screen waits, and tells the bridge why** (`report` in `src/front.ts`). Settings
   shows "N is ready" with Update in place of "Up to date". Each ask of `/front` sends the build that runs, the
   build that waits, and one word for the hold: `call`, `talk`, `in use`, `needs app N`, `failed`, `no room`,
-  or `download failed`. The hello of a phone gives only the screen build at its connection. The
+  or `download failed`. A phone with a screen from before the change above can also send `other computer`. The hello of a phone gives only the screen build at its connection. The
   last one also goes in the start record, one time in a page: an iPhone on 3.0.1411 never saved the screen of
   3.0.1419, also through a cold start, and the cause left no trace.
 - **`rebuild_app` is the one update command** (by voice, by an agent, by Update, and from another computer). It

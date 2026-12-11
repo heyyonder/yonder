@@ -555,6 +555,8 @@ export function useFront(online: boolean, live: boolean) {
       if (injected && front.build === localStorage.getItem("frontBad")) return;
       // The phone runs the screen of the computer in use, so a switch of the computer also switches the screen
       // (docs/wiki/install.md). `pick` keeps the checks: the needed app, the bad mark and the screen of the install.
+      // shortcut: two computers can build the same 3.0.N from other commits, and the phone then keeps the screen that
+      // runs; compare `code` too if a user tests branches with equal counts.
       const want = pick(front, app, !!own, running.build, localStorage.getItem("frontBad"), android);
       if (!want) localStorage.removeItem("front");
       else if (want !== running.build || injected) {
