@@ -293,6 +293,14 @@ export function onWire(input: RequestInfo | URL): RequestInfo | URL {
 }
 // A request to the bridge, for example bridgeFetch("/calls").
 export const bridgeFetch = (path: string, init?: RequestInit) => toBridge(`${BRIDGE}${path}`, init);
+// Starts an orchestrator: an agent that starts and follows other agents. Only this route of the bridge starts one, so
+// the voice and the agents cannot (POST /orchestrator in bridge/main.ts). It gives the brief of the agent as JSON text.
+export const startOrchestrator = (task: string, workspace = "", via: (path: string, init?: RequestInit) => Promise<Response> = bridgeFetch) =>
+  via("/orchestrator", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workspace, task }) }).then(async (r) => {
+    const text = await r.text();
+    if (!r.ok) throw new Error(text || `The orchestrator did not start (${r.status}).`);
+    return text;
+  });
 
 // The URL of a file of the bridge, such as a favicon, for an img or a video. The phone cannot load the
 // bridge URL itself, so it loads the file through the relay and gives a blob URL.
@@ -451,6 +459,7 @@ export type Worker = {
   closedBy?: "you" | "voice" | "mcp" | number; // Who closed the agent with close_worker. A number is the agent that closed it.
   schedule?: string; // The ID of the schedule that started the agent: its row says "Scheduled".
   startedBy?: number; // The number of the agent that started this one: its row shows a small badge with the number.
+  orchestrator?: boolean; // An orchestrator: it starts and follows other agents (startOrchestrator).
 };
 // A CLI that runs agents, from /clis of the bridge (bridge/runtimes/): Claude Code first, then the others on this Mac.
 // `on`: Grok and the New agent view offer it. `model`, `effort` and `mode` are those of its new agents ("" is the default

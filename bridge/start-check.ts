@@ -483,6 +483,21 @@ try {
   assert(startedList[child.id]?.startedBy === 9 && startedList[own.id]?.startedBy === undefined, `a start from agent 9 sets startedBy to 9, and a start from the user sets none: ${startedList[child.id]?.startedBy}, ${startedList[own.id]?.startedBy}`);
   await call("remove_worker", { worker: child.id });
   await call("remove_worker", { worker: own.id });
+  // Only POST /orchestrator starts an orchestrator. start_worker drops the flag, so the voice and the agents cannot.
+  const viaTool = await asNine("start_worker", { workspace: LONG, name: "Not an orchestrator", task: "Say hi", orchestrator: true });
+  const startedOrchestrator = await (await fetch(`http://127.0.0.1:${PORT}/orchestrator`, { method: "POST", body: JSON.stringify({ workspace: LONG, task: "Split the job" }) })).text();
+  let orchestrator = { id: "" };
+  try {
+    orchestrator = JSON.parse(startedOrchestrator);
+  } catch {
+    assert(false, `POST /orchestrator answers with the agent: ${startedOrchestrator}`);
+  }
+  const orchestrated = await byId();
+  assert(orchestrated[orchestrator.id]?.orchestrator === true && orchestrated[viaTool.id]?.orchestrator === undefined, `POST /orchestrator starts an orchestrator, and start_worker cannot: ${orchestrated[orchestrator.id]?.orchestrator}, ${orchestrated[viaTool.id]?.orchestrator}`);
+  await call("remove_worker", { worker: viaTool.id });
+  await call("remove_worker", { worker: orchestrator.id });
+  const crossSite = await fetch(`http://127.0.0.1:${PORT}/orchestrator`, { method: "POST", headers: { origin: "https://evil.example" }, body: JSON.stringify({ task: "x" }) });
+  assert(crossSite.status === 403, `a page of another site cannot start an orchestrator: ${crossSite.status}`);
   const viaNew = (await call("list_workspaces", { query: "long" })) as { path: string; profile?: string; id?: string }[];
   assert(viaNew.find((p) => p.path === LONG)?.profile === "Second" && viaNew.every((p) => p.id), `list_workspaces gives the id and the profile: ${JSON.stringify(viaNew)}`);
   const unknownProject = await client.callTool({ name: "set_project_profile", arguments: { project: LONG, profile: "no such profile" } });

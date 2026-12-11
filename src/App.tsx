@@ -15,7 +15,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { ActionSheet, ask as nativeAsk, AskHost } from "./ask";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { android, loadOrbs, orbs as savedOrbs, BRIDGE, bridgeDown, bridgeFetch, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, play, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
+import { android, loadOrbs, orbs as savedOrbs, BRIDGE, bridgeDown, bridgeFetch, startOrchestrator, callTool, checkLink, linkVia, pollTime, outbox, OFFLINE, useReport, type Recorded, haptic, haptics, forgetMedia, isPaired, linkCar, listTools, movePhone, phone, resetClient, shell, useBridgeSrc, type Cli, type Clis, type Project, type Site, type Worker, type Confirm, play, holdAudio, decodeAudio, say, hush, walkie, setWalkie, showSite, openLink, linkSite, localPort } from "./bridge";
 import { accept, channel, count as buildCount, forHost, terminal, installed, installStore, platform, running, selfUpdate, silentApk, useFront } from "./front";
 import { Empty } from "./Empty";
 import { find, places } from "./find";
@@ -1693,8 +1693,11 @@ export function App() {
   // the phone opens the microphone at the tap (warmMic). A call that ends now still has the microphone and the session.
   // The chat button opens the same view with a text box (`typed`). It needs no microphone, so a live call stays on.
   const [typed, setTyped] = useState(false);
-  function newAgent(chat = false) {
+  // The orchestrator button opens the same view, and its send starts an orchestrator (startOrchestrator).
+  const [orchestrating, setOrchestrating] = useState(false);
+  function newAgent(chat = false, orchestrator = false) {
     setTyped(chat);
+    setOrchestrating(orchestrator);
     if (!chat) callRef.current ? callRef.current.hangUp() : warmMic();
     if (opened !== "new") back.current = { tab, selected: selectedRef.current, opened };
     if (tab === "agents") return setOpened("new");
@@ -1703,6 +1706,12 @@ export function App() {
   }
   // The key of the voice note (talk-key of the Mac app) with no agent open starts a new agent in the talk view,
   // as the + button does. A hold sends at the release (keyPress).
+  // The orchestrator button opens the orchestrator of the workspace when one is open, else a new one in the text view.
+  function openOrchestrator() {
+    const w = workers.find((w) => w.orchestrator && w.status !== "closed" && (selected === ALL.path || projectOfRef.current.get(w.id) === selected));
+    if (w) return openWorker(w);
+    newAgent(true, true);
+  }
   const newAgentRef = useRef(newAgent);
   newAgentRef.current = newAgent;
 
@@ -3265,6 +3274,7 @@ export function App() {
               no calls, so the + button lets the user start agents without the voice. The button shows a
               microphone, because the user talks to start the agent. */}
           {macCall && <button className="icon" onClick={() => toggleCall(macPlugin)} disabled={!online} title={`${voicePlugins[macPlugin]} call`} aria-label={`Start a ${voicePlugins[macPlugin]} call`}><Icon name="phone" /></button>}
+          {!phone && !talkView && <button className="icon" onClick={openOrchestrator} disabled={!online} title="Orchestrator" aria-label="Orchestrator"><Icon name="network" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent(true)} disabled={!online} title="New chat" aria-label="New chat"><Icon name="message" /></button>}
           {!phone && !talkView && <button className="icon" onClick={() => newAgent()} disabled={!online} title={`New ${word.one}`} aria-label={`New ${word.one}`}><Icon name="mic" /></button>}
           {/* The main screen has no paper clip. A file goes with a message, so a paper clip is only in a conversation and
@@ -3454,6 +3464,9 @@ export function App() {
                 <Icon name="phone" size={20} />
               </button>
             )}
+            <button className="glass-plus small" data-native="orchestrator" data-symbol="point.3.connected.trianglepath.dotted" data-glyph="20" onClick={openOrchestrator} disabled={!online} title="Orchestrator" aria-label="Orchestrator">
+              <Icon name="network" size={20} />
+            </button>
             <button className="glass-plus small" data-native="new-chat" data-icon="message" data-glyph="20" onClick={() => newAgent(true)} disabled={!online} title="New chat" aria-label="New chat">
               <Icon name="message" size={20} />
             </button>
@@ -3712,6 +3725,7 @@ export function App() {
                   <div className="sheet fade">
                     <NewAgent
                       typed={typed}
+                      orchestrator={orchestrating}
                       onTalk={() => (warmMic(), setTyped(false))}
                       project={current}
                       far={farPickLink && { link: farPickLink, name: envs.find((c) => c.mac === farPick)?.name ?? farPick, project: farProject }}
@@ -4497,6 +4511,11 @@ function WorkerRow({ w, now, leaving, onOpen, moves = [] }: { w: Worker; now: nu
         <span className="what" title={w.kind && swap(KIND[w.kind].tip)}>
           {/* An agent that another agent started (start_worker) has a small badge with the number of that agent, so the
               user sees which agents they started and which ones an agent started. */}
+          {w.orchestrator && (
+            <span className="by" title="Orchestrator" aria-label="Orchestrator,">
+              <Icon name="network" size={11} />
+            </span>
+          )}
           {w.startedBy !== undefined && (
             <span className="by" title={`Started by ${word.one} ${w.startedBy}`} aria-label={`Started by ${word.one} ${w.startedBy},`}>
               <Icon name="bot" size={11} />
@@ -6488,7 +6507,7 @@ const modeName = (mode: string) => MODES.find((m) => m.mode === mode)?.name ?? m
 // to the orb.
 // `far` is the computer that the environment dropdown of the Mac picks: the agent starts there, in its open project, or
 // else that computer picks the project from the task.
-function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, images, attached, clip, promptClip, calling, model: initial, mode: initialMode, clis }: { typed: boolean; onTalk: () => void; project: Project; far?: { link: Link; name: string; project?: Project }; attached: ReactNode; clip: ReactNode; promptClip: ReactNode; onBack: () => void; onStarted: (w: Worker, was?: string) => void; calling: boolean; model: string; mode: string; clis: Clis; onFail: (message: string) => void; images: { paths(): Promise<string[]>; sent(paths: string[]): () => void; waits?: boolean } }) {
+function NewAgent({ typed, orchestrator, onTalk, project, far, onBack, onStarted, onFail, images, attached, clip, promptClip, calling, model: initial, mode: initialMode, clis }: { typed: boolean; orchestrator?: boolean; onTalk: () => void; project: Project; far?: { link: Link; name: string; project?: Project }; attached: ReactNode; clip: ReactNode; promptClip: ReactNode; onBack: () => void; onStarted: (w: Worker, was?: string) => void; calling: boolean; model: string; mode: string; clis: Clis; onFail: (message: string) => void; images: { paths(): Promise<string[]>; sent(paths: string[]): () => void; waits?: boolean } }) {
   const edge = useSwipeBack(onBack);
   const [sendError, setSendError] = useState("");
   useReport(sendError);
@@ -6526,7 +6545,7 @@ function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, imag
       // A dictation while the Mac is offline is its sound, and the outbox makes the text later (src/bridge.ts).
       const task = typeof heard === "string" ? heard.trim() : heard;
       // A task can be only its attachments, such as a pasted screenshot.
-      const paths = await images.paths();
+      const paths = orchestrator ? [] : await images.paths();
       if (!task && !paths.length) return onFail("Yonder did not hear you. Tap the microphone and talk again.");
       // The whoosh of an agent that leaves, when the words are final, so that it does not touch the microphone of the
       // dictation. Not during a call, where the microphone would hear it.
@@ -6545,12 +6564,15 @@ function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, imag
       };
       // The link of the other computer loads its agents again when the start ends.
       // shortcut: the chat of a new agent of another computer does not open; open it as `@mac id` if users ask.
+      // shortcut: an orchestrator starts only on this computer; the link of another computer has no /orchestrator.
+      if (orchestrator && far) return onFail("The orchestrator starts only on this computer.");
+      if (orchestrator && typeof task !== "string") return onFail("Yonder did not hear you. Type the task.");
       if (far) return await far.link.act("start_worker", [], args, undefined, false);
       const known = new Set(openAgents.map((w) => w.id));
       const sent = Date.now();
       let was = "";
       let end = false;
-      const started = yonder.mice.act("start_worker", args).finally(() => (end = true));
+      const started = (orchestrator ? startOrchestrator(task as string, args.project) : yonder.mice.act("start_worker", args)).finally(() => (end = true));
       // The bridge lists the agent as "Starting" at once (showStarting in bridge/main.ts), so its row shows before the
       // start ends, not after the whole start or the next poll. Its chat opens then too. Through the relay, the start can
       // reach the bridge after the first poll, so the poll tries again.
@@ -6643,14 +6665,14 @@ function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, imag
       {typed ? (
         <>
           <div className="new-agent">
-            <p className="said">{far && all ? `It starts on ${where}.` : all ? "Yonder picks the workspace." : `It starts in ${where}.`}</p>
-            {attached}
+            <p className="said">{orchestrator && "Orchestrator. "}{far && all ? `It starts on ${where}.` : all ? "Yonder picks the workspace." : `It starts in ${where}.`}</p>
+            {!orchestrator && attached}
           </div>
           <div className="convo-foot">
-            <div className="talk-actions">{options}</div>
+            <div className="talk-actions">{!orchestrator && options}</div>
             {/* On the phone, the paper clip is at the left of the box, as in a conversation. */}
             <Prompt
-              clip={promptClip}
+              clip={!orchestrator && promptClip}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -6676,7 +6698,7 @@ function NewAgent({ typed, onTalk, project, far, onBack, onStarted, onFail, imag
           onSent={start}
           onCancel={onBack}
           onFail={setSendError}
-          options={<>{clip}{options}</>}
+          options={!orchestrator && <>{clip}{options}</>}
         >
           {attached}
         </Talk>

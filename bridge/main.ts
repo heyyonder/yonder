@@ -371,6 +371,7 @@ type Worker = {
   showOn?: string;
   schedule?: string; // The ID of the schedule that started the agent (Schedule).
   startedBy?: number; // The number of the agent that started this one with start_worker: its row shows a badge.
+  orchestrator?: boolean; // Started from the orchestrator button (POST /orchestrator): it manages other agents (wakeParent).
   tries?: number; // The retries of a run of a schedule so far (settle).
 };
 type Ask = {
@@ -2251,6 +2252,7 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
     // turn at once. An agent that must close when done sends its own push (closeItself).
     const tried = w.tries ? ` after ${w.tries} ${w.tries === 1 ? "retry" : "retries"}` : "";
     if (status !== "closed" && status !== "running" && !w.queue?.length && !closing) push(pushTitle(w), `${status === "failed" || bad ? `Failed${tried}: ` : status === "waiting" ? "Waits for you: " : ""}${endOf(w.result)}`, w, status !== "waiting");
+    if (status !== "closed" && status !== "running" && !w.queue?.length) wakeParent(w, status);
   }
   // A Claude Code agent that worked in another project moves there when its turn ends, as move_worker does.
   if (w.status === "running" && status === "done" && !w.cli && !w.kind && w.sessionId) {
@@ -2267,6 +2269,21 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   w.updatedAt = Date.now();
   save();
   if (closing) void closeItself(w, closing.failed).catch((e) => console.error(`Agent ${w.num} cannot close itself:`, e));
+}
+
+// An agent that an orchestrator started tells it when its turn ends, so the orchestrator need not poll. The message
+// waits in the queue of a running orchestrator, as a message_worker without now. Only an orchestrator gets it: else
+// each agent that started another one would wake and use credits.
+// shortcut: startedBy is a number, and a number goes to a new agent after a close, so a wake can reach a newer agent
+// with that number; it must also be an orchestrator.
+function wakeParent(w: Worker, status: Worker["status"]) {
+  // An Allow or Deny card waits for the user, not for the orchestrator, which cannot answer it.
+  if (w.ask) return;
+  const parent = w.startedBy !== undefined && state.workers.find((p) => p.num === w.startedBy && p.orchestrator && p.status !== "closed" && p.id !== w.id);
+  if (!parent) return;
+  const what = status === "waiting" ? "waits for an answer" : status === "failed" ? "failed" : "finished";
+  const text = `Agent ${w.num} (${w.name}) ${what}: ${endOf(w.result)} Read it with get_worker.`;
+  void ownTool("message_worker", { worker: String(parent.num), message: text }).catch((e) => console.error(`Cannot wake orchestrator ${parent.num}:`, e));
 }
 
 // The title of a push about an agent: its number or name, and its title.
@@ -2655,6 +2672,12 @@ const named = (w: Worker) =>
   // No one answers a question during a run of a schedule, so a question ends the run with no result.
   (w.schedule ? " A schedule or a trigger of Yonder started you, and no user answers during this run. Do not stop to ask a question: do the whole task, then report the result in short." : "");
 
+// The prompt of an orchestrator. It is a normal agent with this rule, not a layer between the voice and the agents
+// (docs/wiki/architecture.md).
+const ORCHESTRATE =
+  " You are the orchestrator of the user. Use the skill yonder-orchestrator first, and follow it. " +
+  "Yonder sends you a message when an agent that you started ends its turn.";
+
 // The settings of each worker. A background session has no one at its terminal, so:
 // - Each question about a tool call goes to the bridge (POST /ask), and the app and the Mac show Allow and Deny. The first
 //   answer counts. The hook asks again after a restart of the bridge.
@@ -2720,7 +2743,7 @@ const options = (w: Worker) => [
   ...((w.mode ?? state.mode) === "bypassPermissions" ? ["--dangerously-skip-permissions"] : ["--permission-mode", w.mode ?? state.mode]),
   ...settingsOf(w),
   // Claude Code loads the skills of Yonder itself (--plugin-dir above), so its prompt gets only the rule for a new skill.
-  "--model", w.model ?? LATEST.opus, "--effort", w.effort ?? "high", "--append-system-prompt", `${say(SPOKEN + named(w))} ${skillRule(CONFIG)}`, "--name", w.name,
+  "--model", w.model ?? LATEST.opus, "--effort", w.effort ?? "high", "--append-system-prompt", `${say(SPOKEN + named(w))} ${skillRule(CONFIG)}${w.orchestrator ? ORCHESTRATE : ""}`, "--name", w.name,
   ...(w.agent ? ["--agent", w.agent] : []),
 ];
 
@@ -4016,8 +4039,8 @@ function startOf(s: Pick<Worker, "sessionId" | "profile">) {
 }
 
 // Starts a worker: the start_worker tool, and each start of a schedule (Schedule). It returns when the session runs.
-type Start = { project: string; task: string; name?: string; cli?: string; profile?: string; effort?: Worker["effort"]; model?: string; mode?: Worker["mode"]; agent?: string; schedule?: string; startedBy?: number; closeWhenDone?: boolean; owner?: string };
-async function startWorker({ project, task, name, cli, profile, effort, model, mode, agent, schedule, startedBy, closeWhenDone, owner }: Start, prompt = task) {
+type Start = { project: string; task: string; name?: string; cli?: string; profile?: string; effort?: Worker["effort"]; model?: string; mode?: Worker["mode"]; agent?: string; schedule?: string; startedBy?: number; closeWhenDone?: boolean; owner?: string; orchestrator?: boolean };
+async function startWorker({ project, task, name, cli, profile, effort, model, mode, agent, schedule, startedBy, closeWhenDone, owner, orchestrator }: Start, prompt = task) {
   // The defaults of the person who starts it (`people` in config.json): a workspace when the start names none, and a profile
   // when it names no CLI and no profile. A default that does not resolve is left out, so it never stops a start.
   const person = owner ? People.ownerOf(people(), owner) : undefined;
@@ -4058,6 +4081,7 @@ async function startWorker({ project, task, name, cli, profile, effort, model, m
     agent: agent?.trim() || undefined,
     schedule,
     startedBy,
+    orchestrator: orchestrator || undefined,
     closeWhenDone: closeWhenDone || undefined,
     ownName: !!name?.trim() || undefined,
     owner: person?.id,
@@ -8450,6 +8474,16 @@ Bun.serve({
       const { who, text } = await req.json();
       appendFileSync(join(CALLS, `${id}.jsonl`), JSON.stringify({ at: Date.now(), who, text: String(text).slice(0, 20000) }) + "\n");
       res = new Response(null, { status: 204 });
+    } else if (url.pathname === "/orchestrator" && req.method === "POST") {
+      // The orchestrator button of the app, and yonder.mice.start with orchestrator. start_worker has no input for it, so
+      // the voice, the Claude call, a connector and the agents cannot start one: they already orchestrate.
+      // Claude Code gets the rule in its system prompt too (ORCHESTRATE). The first message carries it for each CLI.
+      // shortcut: the first message takes no attachments; send them in the next message.
+      const { workspace, task } = await req.json().catch(() => ({}));
+      if (typeof task !== "string" || !task.trim()) return new Response("Send a task.", { status: 400, headers: cors });
+      res = await startWorker({ project: typeof workspace === "string" ? workspace : "", task, name: "Orchestrator", orchestrator: true }, `${task}\n\n${ORCHESTRATE.trim()}`)
+        .then((w) => Response.json(brief(w)))
+        .catch((e) => new Response((e as Error).message, { status: 500 }));
     } else if (url.pathname === "/speak" && req.method === "POST") {
       // The voice of a Claude call: ElevenLabs speaks one text of the brain (speak in bridge/eleven.ts). With `voice`,
       // the voice of the choice `tts` speaks it: the brief of the listen button of a conversation (src/App.tsx). The
