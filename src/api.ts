@@ -3,7 +3,7 @@
 // src/OwnScreen.tsx, which adds the gates of a page. So a new feature here reaches each front end: the default screen
 // is one front end among many, on the same API.
 import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
-import { bridgeFetch, call, callTool, onceMore, type Project, type Worker } from "./bridge";
+import { bridgeFetch, call, callTool, onceMore, startOrchestrator, type Project, type Worker } from "./bridge";
 import { runAbility, setCalls } from "./abilities";
 import { syncPhoneConfig, KEYS } from "./phone-config";
 import { DEFAULT, loadMine, pickScreen, rename as renameScreen, SAMPLES } from "./look";
@@ -157,8 +157,10 @@ export const yonder = {
     act: (name: string, args: Record<string, unknown>) => callTool(name, args),
     on: on("mice"),
     // `images`: the paths of files from yonder.attach, which go with the task or the message. `opts`: the model, the
-    // effort and the permission mode, from `choices`; a message with only new opts is ".".
-    start: (task: string, project = "", images: string[] = [], opts: Opts = {}) => tool("start_worker", { project, task, name: "", ...(images.length && { images }), ...pick(opts) }),
+    // effort and the permission mode, from `choices`; a message with only new opts is ".". `orchestrator` starts an
+    // orchestrator, which takes only the task.
+    start: (task: string, project = "", images: string[] = [], opts: Opts & { orchestrator?: boolean } = {}) =>
+      opts?.orchestrator ? startOrchestrator(task, project).then((t) => JSON.parse(t) as { num: number; id: string }) : tool("start_worker", { project, task, name: "", ...(images.length && { images }), ...pick(opts) }),
     send: (id: string, text: string, images: string[] = [], opts: Opts = {}) => tool("message_worker", { worker: id, message: text, ...(images.length && { images }), ...pick(opts) }),
     // The models, the efforts and the permission modes of Claude Code, for the pickers of a theme.
     // shortcut: only Claude Code; an agent of another CLI takes the names of its CLI.

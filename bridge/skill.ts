@@ -13,6 +13,7 @@ import API from "./skills/yonder-screens/references/api.md" with { type: "text" 
 import STYLE from "./skills/yonder-screens/references/style.md" with { type: "text" };
 import PATTERNS from "./skills/yonder-screens/references/patterns.md" with { type: "text" };
 import PAGE from "./skills/yonder-page/SKILL.md" with { type: "text" };
+import ORCHESTRATOR from "./skills/yonder-orchestrator/SKILL.md" with { type: "text" };
 import { REACT_STARTER } from "./starter-react";
 
 export const SKILL_NAME = "yonder-screens";
@@ -32,7 +33,7 @@ export const GUIDE = Object.entries(FILES)
 // Yonder's own skills, the built-in ones. The imports are text, so the compiled bridge contains them. The bridge writes
 // them again at each start, and an update removes a skill or a file that is no longer here (`installSkills`). So an
 // agent never changes one: a change that the user asks for is a new skill with a new name (`rule`).
-const OWN: Record<string, Record<string, string>> = { [SKILL_NAME]: FILES, "yonder-page": { "SKILL.md": PAGE } };
+const OWN: Record<string, Record<string, string>> = { [SKILL_NAME]: FILES, "yonder-page": { "SKILL.md": PAGE }, "yonder-orchestrator": { "SKILL.md": ORCHESTRATOR } };
 // The files of the built-in skills that the bridge wrote, in the skills folder: what the next update can remove.
 const WRITTEN = ".built-in.json";
 
