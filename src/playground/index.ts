@@ -255,6 +255,12 @@ export async function playFetch(input: RequestInfo | URL, init?: RequestInit): P
   if (p === "/conversation") return turns.has(id) ? json(turns.get(id)) : new Response("No such agent.", { status: 404 });
   if (p === "/summary") return json({ summary: [...workers, ...[...subs.values()].flat()].find((w) => w.id === id)?.summary ?? "" });
   if (p === "/gist") return json({ gist: find(id)?.task ?? "" });
+  // The orchestrator button: a made-up agent with the orchestrator mark.
+  if (p === "/orchestrator" && post) {
+    const made = JSON.parse(await playTool("start_worker", { project: body.workspace, task: body.task })) as { num: number; id: string };
+    Object.assign(find(made.id) ?? {}, { name: "Orchestrator", orchestrator: true });
+    return json(made);
+  }
   if (p === "/subagents") return json(subs.get(id) ?? []);
   if (p === "/claude-usage") return json(USAGE);
   if (p === "/clis") {
