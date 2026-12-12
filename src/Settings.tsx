@@ -2185,11 +2185,13 @@ export function Settings({ theme, setTheme, keys, setKeys, ranges, setRanges, mo
           )}
         </div>
         <p className="page-note">
-          {provider === "claude"
-            ? "A Claude call hears you with Speech to text below, thinks with the Brain, and speaks with ElevenLabs."
+          {!voiceProviders().some(hasVoiceKey)
+            ? ""
+            : provider === "claude"
+            ? "A Claude call hears you with Speech to text below, thinks with the Brain, and speaks with ElevenLabs. "
             : isVoicePlugin(provider)
-              ? `${providerName(provider)} hears, thinks and speaks with its own settings. The rows below do not change a call.`
-              : `${providerName(provider)} hears, thinks and speaks in one model. The rows below do not change a call.`}{" "}
+              ? `${providerName(provider)} hears, thinks and speaks with its own settings. The rows below do not change a call. `
+              : `${providerName(provider)} hears, thinks and speaks in one model. The rows below do not change a call. `}
           Add the key of a provider to ~/.config/yonder/.env, or install a voice plugin in Plugins.
         </p>
         {/* Speech to text is for the voice notes and the Claude call: each speech model of the Marketplace that is ready
