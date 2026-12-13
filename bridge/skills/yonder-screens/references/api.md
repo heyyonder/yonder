@@ -218,8 +218,9 @@ the calls above in a new page.
 ## What a page cannot do
 
 - It has no network. Each call goes through this API.
-- It has no storage of the app and no keys. It cannot keep its own data, such as
-  the messages that the user read, after a reload.
+- It has no storage of the app and no keys. It has no store for its own data,
+  such as the messages that the user read. Do not put such data in
+  `yonder.settings`.
 - It cannot read the files of the computer or change other screens.
 - It runs in a sandboxed frame. An error in it never breaks the call, the
   Settings or the shake.
