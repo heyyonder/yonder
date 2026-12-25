@@ -14,7 +14,9 @@ No persistent Claude Code session sits between Grok and the workers:
   The worker is Claude Code, so it plans the task itself.
 
 If Grok routes work badly, add a Claude orchestrator as one more tool. Do not
-add it as a layer.
+add it as a layer. The orchestrator of the button is such a peer: a normal
+agent that the user talks to, not a step in the path of the voice
+(`docs/wiki/workers.md`).
 
 The state of the agents is in the Grok prompt, so Grok can answer a
 question with no tool call. An orchestrator in the answer path adds 10 to 30

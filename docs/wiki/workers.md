@@ -24,6 +24,15 @@ A worker is one agent: a session of Claude Code or of another CLI that the bridg
   the agent that started it still finds it with `get_worker` and `list_workers`. An agent that waits on an answer
   still shows, else its question waits where no one sees it. Not each agent that needs the user (`needsYou`): a
   finished agent with an unread result counts too, so the switch then hid almost nothing.
+- **Only a person starts an orchestrator, with the button (`POST /orchestrator`).** `start_worker` has no input for
+  it, so the voice, the Claude call, a connector and the agents cannot start one: they already start and follow agents,
+  and an orchestrator of an orchestrator only adds turns. Its first message carries the rule, so it works in each CLI;
+  Claude Code also gets the rule in its system prompt. Limit: an agent with a shell and the token of the bridge can still call the route; its skill tells
+  it not to.
+- **An agent tells the orchestrator that started it when its turn ends (`wakeParent`).** Without it the orchestrator
+  polls with `get_worker` and uses credits, or the user must ask it for news. Only an orchestrator gets the message, so
+  the other agents that start agents do not change. Limit: each message is one more turn of the orchestrator. Limit: the
+  first message of an orchestrator takes no attachments.
 - **No agent continues by itself after a restart of the computer:** each turn uses credits while no one watches.
 - **The close rules of the voice are in code (`src/names.ts`, `runTool` in `src/voice.ts`),** because a prompt rule
   alone did not stop a voice that closed agents. Limit: the Claude call (`bridge/brain.ts`) skips `runTool`.

@@ -92,7 +92,7 @@ try {
   put(join(config, "skills/mine/SKILL.md"), "---\nname: mine\ndescription: A skill of the user.\n---\n");
   // Twice: a second start changes nothing.
   for (let i = 0; i < 2; i++) adoptTools(join(config, "plugins"), home), installSkills(config, home);
-  ok(skills(config).map((s) => s.name).join() === "yonder:mine,yonder:yonder-page,yonder:yonder-screens,kokoro:kokoro,the-mind:ingest", `Yonder hosts its own skills and those of each plugin (${skills(config).map((s) => s.name)})`);
+  ok(skills(config).map((s) => s.name).join() === "yonder:mine,yonder:yonder-orchestrator,yonder:yonder-page,yonder:yonder-screens,kokoro:kokoro,the-mind:ingest", `Yonder hosts its own skills and those of each plugin (${skills(config).map((s) => s.name)})`);
   ok(!existsSync(join(home, ".claude/skills/yonder-screens")) && !existsSync(join(home, ".claude/skills/kokoro")) && !existsSync(join(home, "mind/.claude/skills")), "the move takes the skills of Yonder out of the folders of Claude Code and of The Mind");
   ok(
     existsSync(join(home, ".claude/skills/own/SKILL.md")) && lstatSync(join(home, ".claude/skills/browser-harness")).isSymbolicLink() && readFileSync(join(config, "skills/mine/SKILL.md"), "utf8").includes("A skill of the user"),
@@ -110,7 +110,7 @@ try {
   pointer(config, home, "claude", false);
   ok(readFileSync(join(home, ".agents/skills/yonder/SKILL.md"), "utf8").includes(join(config, "skills/INDEX.md")) && !hasPointer(home, "claude"), "a pointer names INDEX.md, and it goes when the user turns it off");
   // The built-in skills: the list marks them, and the rule tells each agent to leave them and to make a new skill.
-  ok(list.includes("- `yonder:yonder-page` (built in): ") && list.includes("- `yonder:mine`: ") && rule(config).includes("The skills yonder-screens, yonder-page are built in"), "the list and the rule name the built-in skills");
+  ok(list.includes("- `yonder:yonder-page` (built in): ") && list.includes("- `yonder:mine`: ") && rule(config).includes("The skills yonder-screens, yonder-page, yonder-orchestrator are built in"), "the list and the rule name the built-in skills");
   // An update: the new bridge has no skill b, no skill c and no file references/x.md of the skill a. The list of the
   // written files also names a path out of the folder and a folder of the user, which a person can write into it.
   const at = (path: string) => join(config, "skills", path);

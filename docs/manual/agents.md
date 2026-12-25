@@ -22,6 +22,23 @@ An agent can start other agents. Each agent that another agent started
 shows a small badge with a robot and the number of that agent on the
 second line of its row.
 
+## The orchestrator
+
+The orchestrator is an agent that does no work itself. It splits a job
+into tasks, starts one agent for each task, checks their results and
+tells you what they did.
+
+- Tap the orchestrator button at the top right, beside the call button,
+  and type the job.
+- Yonder tells the orchestrator when one of its agents finishes, fails
+  or waits for an answer. You do not have to ask it for news.
+- A second tap on the button opens the orchestrator that is open in the
+  workspace.
+- Its row shows the orchestrator icon.
+
+Only the button starts an orchestrator. The voice and the other agents
+cannot start one, because they already start and follow agents.
+
 ## The tabs
 
 | Tab | What it shows |
