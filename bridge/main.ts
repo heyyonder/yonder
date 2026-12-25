@@ -700,6 +700,7 @@ for (const [key, { fallback, ok }] of Object.entries(SETTINGS)) {
   if (!(key in config())) config()[key] = ok(old) ? old : structuredClone(fallback);
   Object.defineProperty(state, key, {
     enumerable: false,
+    configurable: true,
     get: () => (key in config() ? config()[key] : (config()[key] = structuredClone(fallback))),
     set: (v) => void (config()[key] = v),
   });
@@ -861,8 +862,6 @@ const sync = syncer({
       const v = (s.store === "config" ? c : p)[s.key];
       if (v !== undefined) out[`${s.store}:${s.key}`] = s.key === "ui" && typeof v === "string" ? v.split("@")[0] : v;
     }
-    // The profiles go up with no variables, folder or program: those can hold a key or a path of this computer.
-    if (state.profiles.length) out["config:profiles"] = state.profiles.map(({ env: _, folder: __, program: ___, ...p }) => p);
     // The page of an own screen goes as its sha256 (bridge/sync.ts), and `prepare` sends the page first.
     for (const { name } of listScreens(SCREENS))
       try {
@@ -902,23 +901,8 @@ const sync = syncer({
       for (const r of [ref, bundle]) if (r?.sha256) sentPages.add(r.sha256);
       return;
     }
-    // The profiles of the account, with the variables, the folder and the program of this computer. The default profile
-    // (cli) stays on each computer, and each computer signs in to a profile on its own (makeFolder, then Sign in).
-    // shortcut: the newest list wins whole, so two computers that add a profile in the same 30 seconds keep one. Merge by id
-    // when that happens.
-    if (key === "config:profiles") {
-      const list = v ?? [];
-      if (!SETTINGS.profiles.ok(list)) throw new Error(`profiles cannot be ${JSON.stringify(v)}.`);
-      const old = state.profiles;
-      state.profiles = (list as Profile[]).map((p) => {
-        const here = old.find((x) => x.id === p.id);
-        return { ...p, ...(here?.env && { env: here.env }), ...(here?.folder && { folder: here.folder }), ...(here?.program && { program: here.program }) };
-      });
-      for (const p of state.profiles) if (p.own && p.cli === "claude" && !old.some((x) => x.id === p.id && x.own)) makeFolder(p);
-      if (old.some((p) => p.id === state.cli) && !profileOf(state.cli)) state.cli = "claude";
-      save();
-      return;
-    }
+    // The profiles of the user stay on this computer, and the Hermes installation finds its own: a profile is a home with
+    // its own login, memory and settings, so it does not travel with the account (docs/wiki/workers.md).
     const s = synced().find((x) => x.store === store && x.key === name);
     if (!s) return;
     // A value from the account passes the same check as a value of the Settings.
@@ -977,7 +961,34 @@ exec "$bin" "$@"
 // run once for each folder. `folder` is only for a hand edit of config.json, for
 // a folder that the user already has. `program` is the CLI to run in place of the one on the PATH. `ownMcp`: the agents of
 // an own folder get only the MCP servers of that folder, not the ones of the user (defaultMcp).
-type Profile = { id: string; name: string; cli: string; own?: boolean; ownMcp?: boolean; folder?: string; program?: string; flags?: string; env?: Record<string, string> };
+type Profile = { id: string; name: string; cli: string; own?: boolean; ownMcp?: boolean; folder?: string; program?: string; flags?: string; env?: Record<string, string>; discovered?: boolean };
+// The profiles of the Hermes installation, found in its home: each folder of <home>/profiles with a config.yaml is a
+// profile of `hermes -p <id>`, with its own login, memory and settings. They are read-only in the list and never go into
+// config.json: a profile belongs to one computer, so it does not travel with the account (docs/wiki/workers.md). A test
+// bridge skips them, because its config is not the one of the user.
+let found: Profile[] = [];
+const hermesHome = () => process.env.HERMES_HOME || join(HOME, ".hermes");
+function discoverProfiles() {
+  if (TEST) return;
+  let ids: string[] = [];
+  try {
+    const base = join(hermesHome(), "profiles");
+    ids = readdirSync(base, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(base, d.name, "config.yaml")))
+      .map((d) => d.name);
+  } catch {}
+  found = ids.sort().map((id) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1), cli: "hermes", flags: `--profile ${id}`, discovered: true }));
+}
+// The profiles of the Agents tab: the ones of the user (config.json), then the ones of the Hermes installation that the
+// user has not added. A profile of the user with the same id wins. The setter keeps the discovered ones out of config.json.
+Object.defineProperty(state, "profiles", {
+  enumerable: false,
+  configurable: true,
+  get: () => [...(config().profiles as Profile[]), ...found.filter((f) => !(config().profiles as Profile[]).some((p) => p.id === f.id))],
+  set: (v: Profile[]) => void (config().profiles = v.filter((p) => !p.discovered)),
+});
+discoverProfiles();
+setInterval(discoverProfiles, 60_000);
 const tilde = (path: string) => (path.startsWith("~/") ? join(HOME, path.slice(2)) : path);
 const profileOf = (id?: string) => (id ? state.profiles.find((p) => p.id === id) : undefined);
 const claudeDir = (p?: Profile) => (p?.own ? tilde(p.folder || `~/.claude-${p.id}`) : (process.env.CLAUDE_CONFIG_DIR ?? join(HOME, ".claude")));
@@ -4643,6 +4654,9 @@ async function usageFor(cli: string, fresh: boolean, dir?: string): Promise<{ we
 let claudeVersion = "";
 void run([CLAUDE, "--version"], 10_000, env).then((v) => (claudeVersion = v.out.match(/\d+\.\d+\.\d+/)?.[0] ?? ""), () => {});
 async function clisInfo(fresh = false) {
+  // The profiles that the Hermes installation has now, so one that the user adds or removes shows at the next open of the
+  // Runtimes page.
+  discoverProfiles();
   const others = await Promise.all(
     Object.entries(CLIS).map(async ([id, cli]) => {
       const f = await cliState(id, fresh);
@@ -4678,7 +4692,7 @@ async function clisInfo(fresh = false) {
         account: own ? (fresh || !(p.id in accounts) ? await accountOf(p) : accounts[p.id]) || undefined : base?.account,
         usage: undefined, mcp: undefined,
         ...(own ? await usageFor("claude", fresh, claudeDir(p)) : { week: base?.week, session: base?.session }),
-        profile: { own: !!p.own, ownMcp: !!p.ownMcp, folder: own ? claudeDir(p) : undefined, program: p.program ?? "", flags: p.flags ?? "", env: p.env ?? {} },
+        profile: { own: !!p.own, ownMcp: !!p.ownMcp, folder: own ? claudeDir(p) : undefined, program: p.program ?? "", flags: p.flags ?? "", env: p.env ?? {}, discovered: !!p.discovered },
       };
     }),
   );
