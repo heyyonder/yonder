@@ -33,6 +33,9 @@ default screen. An own screen is a page in a sandboxed frame over the default sc
   passes it to `yonder` of `src/api.ts`, with the gates of a page.
 - **The gates:** a page uses a tool only when `tools` of its `theme.json` names it. It uses a phone ability only when
   `abilities` names it and the user says yes on the phone. A new pick of the screen asks again.
+- **A page reaches a call that the named calls do not cover only through `yonder.api`.** It names each call in `calls`
+  of its theme.json, and the host runs the same op, with its gates and its questions. So a new call reaches a page with
+  no new build, and no page skips a gate.
 - **A page changes only the settings of the phone, never a setting of the computer, such as the permission mode.**
 - **The default screen uses the same API.** So a new feature reaches each front end. `bun src/api-check.ts` counts
   the direct calls left in the default screen. The count is 0, and the check fails when it rises.
