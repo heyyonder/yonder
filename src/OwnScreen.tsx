@@ -13,6 +13,7 @@ import { KEYS } from "./phone-config";
 import { ICONS, KIT_CSS, KIT_NAMED } from "./kit/kit";
 import { DEFAULT, failed, type Look } from "./look";
 import { byName, word } from "./names";
+import { pictures } from "./page-pictures";
 
 // The SDK in front of each page: the groups of the skill (bridge/skills/yonder-screens/SKILL.md), and the flat calls of version 1.
 const SDK = `<script>(() => {
@@ -57,6 +58,7 @@ const SDK = `<script>(() => {
     approvals: { list: () => ask("approvals.list"), answer: (id, allow, extra) => ask("approvals.answer", { id, allow, extra }) },
     settings: { get: () => ask("settings.get"), schema: () => ask("settings.schema"), set: (key, value) => ask("settings.set", { key, value }), open: () => ask("settings.open") },
     screen: { list: () => ask("screen.list"), use: (id) => ask("screen.use", { id }), rename: (id, name) => ask("screen.rename", { id, name }) },
+    environment: { list: () => ask("environment.list"), switch: (name) => ask("environment.switch", { name }) },
     attach: { camera: () => ask("attach.camera"), photo: () => ask("attach.photo"), file: () => ask("attach.file"), paste: () => ask("attach.paste"), location: () => ask("attach.location"), version: () => ask("attach.version") },
     apps: {
       list: () => ask("apps.list"), archived: () => ask("apps.archived"), open: (id) => ask("apps.open", { id }),
@@ -64,6 +66,9 @@ const SDK = `<script>(() => {
     },
     phone: { ability: (name, args) => ask("phone.ability", { name, args }) },
     tool: (name, args) => ask("tool", { name, args }),
+    // Any call of the page API by its name, when "calls" of theme.json names it: a new call reaches a page with no new
+    // build, and the host keeps its gates (docs/wiki/screens.md).
+    api: (path, args) => ask("api", { path, args }),
     word: WORD_JSON,
     theme: () => document.documentElement.dataset.theme,
     icon: (name) => icons[name] || "",
@@ -146,8 +151,8 @@ const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'no
 const TOKENS = ["bg", "page", "panel", "hover", "text", "muted", "line", "accent", "accent-text", "green", "red", "amber", "blue", "purple", "live", "call", "call-text", "sans", "mono"];
 
 // Each call of a page, to the same API as the default screen. `look` is the screen of the page, for its gates, and
-// `emit` sends an event to the page.
-type Ctx = { look: Look; id: string; emit: (event: string, value: unknown) => void };
+// `emit` sends an event to the page. `given` has the pictures of the chats that the page read, the only ones that it loads.
+type Ctx = { look: Look; id: string; given: Set<string>; emit: (event: string, value: unknown) => void };
 // The dictation of the page in front, as a promise, so a stop that comes before the microphone opens waits for it.
 let heard: Promise<Dictation> | undefined;
 // The loudness of a dictation or a call goes to the page as `level` events, 15 times a second, because a page has no
@@ -182,13 +187,6 @@ const gate = async (c: Ctx, ability: string) => {
 };
 // The paths of the files that a page attached with yonder.attach: a list of strings, else none.
 const paths = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string").slice(0, 20) : []);
-// The pictures that a turn of a chat names: the path and the time of its last change, so a page loads a new picture at
-// the same path again. A video, a sound or a PDF stays out, and the page gets the bytes with `media.get`.
-const pictures = (v: unknown) =>
-  (Array.isArray(v) ? v : [])
-    .filter((m): m is { src: string; kind: string; v?: number } => !!m && m.kind === "image" && typeof m.src === "string")
-    .slice(0, 8)
-    .map((m) => ({ src: m.src, ...(typeof m.v === "number" && { v: m.v }) }));
 const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> = {
   "mice.list": () => yonder.mice.list(),
   "people.list": () => yonder.people.list(),
@@ -208,14 +206,17 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "chat.subs": async (a) =>
     ((await yonder.chat.subagents(String(a.id))) as { id: string; num: number; letter?: string; name: string; status: string; activity?: string }[]).map((s) => ({ id: s.id, label: `${s.num}${s.letter ?? ""}`, name: s.name, status: s.status, activity: s.activity })),
   // The pictures of a turn, so a screen shows them with `yonder.media.get`: a page has no network to load the file.
-  "chat.get": async (a) =>
+  "chat.get": async (a, c) =>
     (await yonder.chat.get(String(a.id)))
       .filter((t) => ["user", "assistant", "tool"].includes(t.who))
       .map((t) => {
-        const media = pictures(t.media);
-        return { who: t.who, text: String(t.text ?? "").slice(0, 4000), ...(media.length && { media }) };
+        const media = pictures(t.media, c.given);
+        return { who: t.who, text: String(t.text ?? "").slice(0, 4000), at: t.at, ...(media.length && { media }) };
       }),
-  "media.get": (a) => yonder.media.get(String(a.src)),
+  "media.get": async (a, c) => {
+    if (!c.given.has(String(a.src))) throw new Error("No chat of this screen shows that picture.");
+    return yonder.media.get(String(a.src));
+  },
   "call.state": () => yonder.call.state(),
   "call.start": () => yonder.call.start(),
   "call.end": () => yonder.call.end(),
@@ -260,6 +261,8 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   "screen.list": () => yonder.screen.list(),
   "screen.use": (a) => yonder.screen.use(String(a.id ?? DEFAULT)),
   "screen.rename": (a) => yonder.screen.rename(String(a.id ?? ""), String(a.name ?? "")),
+  "environment.list": () => yonder.environment.list(),
+  "environment.switch": (a) => yonder.environment.switch(String(a.name ?? "")),
   "apps.list": () => yonder.apps.list(),
   "apps.open": (a) => yonder.apps.open(String(a.id)),
   "attach.camera": () => yonder.attach.camera(),
@@ -283,6 +286,14 @@ const OPS: Record<string, (a: Record<string, any>, c: Ctx) => Promise<unknown>> 
   tool: async (a, c) => {
     if (!c.look.tools?.includes(a.name)) throw new Error(`This screen may not call ${a.name}. Add it to "tools" in its theme.json.`);
     return yonder.tool(String(a.name), a.args ?? {});
+  },
+  // A call of the page API by its name, such as "mice.start": the op above, with its gates and its shape, so a page
+  // reaches a call that the host has without a new build. The page names each call in `calls` of its theme.json.
+  api: (a, c) => {
+    const path = String(a.path ?? "");
+    if (!c.look.calls?.includes(path)) throw new Error(`This screen may not call ${path}. Add it to "calls" in its theme.json.`);
+    if (path === "api" || !Object.prototype.hasOwnProperty.call(OPS, path)) throw new Error(`yonder has no call ${path}.`);
+    return OPS[path](a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}, c);
   },
 };
 
@@ -313,8 +324,8 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const post = (m: object) => frame.current?.contentWindow?.postMessage(m, "*");
-  const ctx = useRef<Ctx>({ id, look, emit: () => {} });
-  ctx.current = { id, look, emit: (event, value) => post({ event, value }) };
+  const ctx = useRef<Ctx>({ id, look, given: new Set(), emit: () => {} });
+  ctx.current = { id, look, given: ctx.current.given, emit: (event, value) => post({ event, value }) };
   // The tokens of the look in use, the kit, and the SDK, so a page follows the theme and looks like Yonder.
   const doc = useMemo(() => {
     // The page knows the look with data-theme on its <html> and the tokens, and both change live (the effect below).
@@ -324,6 +335,7 @@ export function OwnScreen({ id, look, mode }: { id: string; look: Look; mode: st
 
   useEffect(() => {
     ready.current = false;
+    ctx.current.given.clear();
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || !e.data?.yonder) return;
       const { id: reply, op, args } = e.data as { id?: number; op: string; args?: Record<string, any> };

@@ -144,7 +144,8 @@ async function openChat(id) {
 
 ## A picture in the chat
 
-A turn of `yonder.chat.get` carries the pictures that its text names, and
+A turn of `yonder.chat.get` carries the pictures that the agent made or the
+user attached, and
 `yonder.media.get` gives the bytes as a data URL. A page has no network, so this
 is the only way a picture of an agent shows in a screen. Load each one once, by
 its path and the time of its change, and keep the text when the call fails:

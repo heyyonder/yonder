@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 import { dlopen } from "bun:ffi";
 import { clipboardFiles } from "./clipboard";
 import { closePanel, closePanels, openPanel, panelStep, watchScreen } from "./panel";
-import { findMedia, keepPages, keepShown, type Media, serve, shown, uncut } from "./media";
+import { findMedia, keepPages, keepShown, type Media, ofChat, serve, shown, uncut } from "./media";
 import { signed as signedRelease } from "./signed";
 import { logApproval, MAX_BYTES, openCanvas, parseElapsed } from "./canvas";
 import { shot } from "./shot";
@@ -1767,6 +1767,7 @@ type Hunk = { old: number; new: number; lines: string[] };
 type Turn = {
   who: "user" | "assistant" | "tool" | "thinking";
   text: string;
+  at?: number; // The start of the turn for the user, and its end for the agent.
   diff?: Hunk[];
   media?: Media[];
   running?: true;
@@ -1859,13 +1860,23 @@ const textOf = (path: string) => {
 async function runTurns(w: Worker, count: number, bytes = 512_000) {
   const cli = CLIS[w.cli!];
   const out: Turn[] = [];
+  // The prompt file gives the start of a turn and its log file the end, so a page shows how long each reply took.
+  const timeOf = (file: string) => {
+    try {
+      return statSync(file).mtimeMs;
+    } catch {
+      return undefined;
+    }
+  };
   for (const base of w.runs ?? []) {
+    const started = timeOf(`${base}.txt`);
+    const ended = timeOf(`${base}.jsonl`) ?? started;
     const prompt = textOf(`${base}.txt`);
-    if (prompt) out.push({ who: "user", text: typed(prompt).trim().slice(0, 20_000), media: findMedia(clips(prompt)) });
+    if (prompt) out.push({ who: "user", text: typed(prompt).trim().slice(0, 20_000), media: findMedia(clips(prompt)), at: started });
     for (const s of cli ? await runSteps(cli, `${base}.jsonl`, bytes) : []) {
-      if (s.text?.trim()) out.push({ who: "assistant", text: s.text.trim().slice(0, 20_000), media: findMedia(s.text) });
-      else if (s.tool) out.push({ who: "tool", text: describe(w.path, s.tool) });
-      else if (s.error) out.push({ who: "assistant", text: `${cli!.name}: ${s.error}` });
+      if (s.text?.trim()) out.push({ who: "assistant", text: s.text.trim().slice(0, 20_000), media: findMedia(s.text), at: ended });
+      else if (s.tool) out.push({ who: "tool", text: describe(w.path, s.tool), at: ended });
+      else if (s.error) out.push({ who: "assistant", text: `${cli!.name}: ${s.error}`, at: ended });
     }
   }
   const attached = new Set(out.filter((t) => t.who === "user").flatMap((t) => t.media ?? []).map(printOf));
@@ -2113,7 +2124,8 @@ async function followRun(w: Worker) {
   const step = lastOf(list, (s) => s.text?.trim() || s.tool);
   const model = lastOf(list, (s) => s.model)?.model ?? "";
   const activity = step?.tool ? describe(w.path, step.tool) : (step?.text?.trim().split("\n")[0].slice(0, 120) ?? "");
-  const last = { text, activity, used: 0, model, cwd: "", prompt: textOf(`${base}.txt`) };
+  const usage = lastOf(list, (s) => s.used != null);
+  const last = { text, activity, used: usage?.used ?? 0, window: usage?.window, model, cwd: "", prompt: textOf(`${base}.txt`) };
   if (live) return settle(w, "running", last);
   // Each CLI ends a good turn with an end event, so a turn with no end failed, also with some text, and so did a turn
   // with no text. The result is the error of the CLI, else the end of its stderr.
@@ -2161,7 +2173,7 @@ async function workedIn(w: Worker): Promise<Project | undefined> {
 const progressAt = new Map<string, number>();
 // The end of a follow: the new status and result, the dots, a push to the phones, and the next turn of the queue.
 // `failure` is the result of a failed turn.
-async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
+async function settle(w: Worker, status: Status, last: { text: string; activity: string; used: number; window?: number; model: string; cwd: string; prompt: string; apiError?: boolean; monitoring?: Worker["monitoring"]; compactedAt?: number }, failure = "") {
   const before = JSON.stringify(w);
   // A run of a schedule whose session died is a failed run, not a close: it gets a retry and a push (below). A session can
   // die with its daemon (freeDaemon), and else the run shows as closed, with no push. Each
@@ -2171,7 +2183,7 @@ async function settle(w: Worker, status: Status, last: { text: string; activity:
   // "API Error: Your computer went to sleep mid-response" while the Mac sleeps. Else it closes with no retry.
   if (status === "done" && w.schedule && w.status === "running" && last.apiError) [status, failure] = ["failed", last.text];
   let closing: { failed?: boolean } | undefined; // The turn ended, and the agent must close when done.
-  if (last.used) w.context = { used: last.used, window: state.windows[last.model] ?? w.context?.window };
+  if (last.used) w.context = { used: last.used, window: last.window ?? state.windows[last.model] ?? w.context?.window };
   // An alias such as "fable" becomes the full name of the model.
   if (last.model) w.model = last.model;
   w.cwd = last.cwd && last.cwd !== w.path ? last.cwd : undefined;
@@ -2791,6 +2803,27 @@ async function titleOf(task: string, w: Asker) {
   } catch (e) {
     console.error("No title for the new agent:", e);
     return "";
+  }
+}
+
+// The name of a new agent from the CLI itself, when the CLI titles its own sessions, such as Hermes: the title names the
+// work better than the first words of the task, and it costs no model call. Hermes writes a quick title from the first
+// message, then a better one from a small model, so the bridge reads it a few times and a better title takes the place of
+// the one before. The guard is the one of retitle: a name that the user typed, or renamed, stays.
+const TITLE_STEPS = [2_000, 4_000, 8_000, 16_000, 30_000];
+async function cliTitle(w: Worker, first: string) {
+  const read = CLIS[w.cli ?? ""]?.sessionTitle;
+  if (!read || w.ownName) return;
+  let auto = first;
+  for (const wait of TITLE_STEPS) {
+    await Bun.sleep(wait);
+    // A closed agent, or a name that is no longer the one of the start: the user took the name.
+    if (w.status === "closed" || w.name !== auto) return;
+    const title = w.sessionId && read(w.sessionId);
+    if (!title || title === auto) continue;
+    w.name = auto = title;
+    w.updatedAt = Date.now();
+    save();
   }
 }
 
@@ -4090,7 +4123,8 @@ async function startWorker({ project, task, name, cli, profile, effort, model, m
   const about = task.trim() || prompt;
   const pr = prOf(about);
   const retitle = (title: string) => title && w.name === first && (w.name = title) && save();
-  if (!name?.trim() && !pr) void titleOf(about, w).then(retitle);
+  // A CLI that titles its own sessions, such as Hermes, gives the name after the turn starts, with no model call.
+  if (!name?.trim() && !pr && !CLIS[other ?? ""]?.sessionTitle) void titleOf(about, w).then(retitle);
   const [guess] = await Promise.all([auto && projectOf(task, p, w), pick(about, w)]);
   const to = guess && notHome(adoptFolder(guess));
   if (to && (to.path !== w.path || to.id !== w.workspace)) {
@@ -4109,6 +4143,8 @@ async function startWorker({ project, task, name, cli, profile, effort, model, m
   if (pr && !w.ownName) void prName(pr, about, w).then(retitle);
   if (w.cli) await runTurn(w, prompt);
   else await send(w, [...options(w), prompt]).catch((e) => hold(w, prompt, e));
+  // The session exists now, so a CLI that titles it gives the name of the agent.
+  if (!name?.trim() && !pr) void cliTitle(w, first).catch((e) => console.error("No title from the CLI:", e));
   return w;
 }
 
@@ -8610,6 +8646,7 @@ Bun.serve({
         async (w) => {
           if (w.unread) (w.unread = false), save();
           let list = await turns(w, count, (4_000_000 * Math.max(count, 300)) / 300, true);
+          for (const t of list) for (const m of t.media ?? []) if (ofChat(m, t.who, w.createdAt ?? w.startedAt, IMAGES)) m.own = true;
           let body = JSON.stringify(list);
           while (Buffer.byteLength(body) > 900_000 && list.length > 1) (list = list.slice(Math.ceil(list.length / 10))), (body = JSON.stringify(list));
           return new Response(body, { headers: { "content-type": "application/json" } });

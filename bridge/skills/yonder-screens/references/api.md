@@ -36,8 +36,8 @@ user. Each `on...(fn)` gives a function that stops the listener.
 | `yonder.mice.rename(id, name)` | Gives an agent a new name. |
 | `yonder.mice.avatar(id, { shape, color })` | Gives an agent its picture: the name of a shape of your page (`a` to `z`, `0` to `9` and `-`, 24 or less) and a color such as `#ff6700`. The bridge keeps it, so each phone and each Mac show the same picture. An agent with no `avatar` gets a picture from the page: the samples `duet`, `grok-bot`, `muse` and `dots` save a surprise one with the id of the agent as the seed, so two phones save the same one, and wait 5 seconds after the start of an agent, so the look that the user picked on another phone comes first. A page that saves nothing draws a default from `num`. |
 | `yonder.chat.subs(id)` | The sub-agents that an agent started: `[{ id, label, name, status, activity }]`, where `label` is such as `21B`. Ask again every few seconds while the agent runs. |
-| `yonder.chat.get(id)` | The chat of an agent: `[{ who, text, media? }]`, where `who` is `user`, `assistant` or `tool`. `media` is the pictures that a turn names, as `[{ src, v }]` (`src` is a path on the computer, `v` the time of its last change); show them with `yonder.media.get`. Ask again every few seconds while it shows. |
-| `yonder.media.get(src)` | The bytes of a picture of a conversation, as a data URL, for the `src` of the `media` of a turn: `<img src={url}>` shows it, because a page has no network of its own. The bridge serves only the files that a conversation shows, so it fails for any other path; keep the text then. |
+| `yonder.chat.get(id)` | The chat of an agent: `[{ who, text, at?, media? }]`, where `who` is `user`, `assistant` or `tool`, and `at` is a time in ms that an agent of another CLI has. `media` is the pictures of a turn, as `[{ src, v }]` (`src` is a path on the computer, `v` the time of its last change); show them with `yonder.media.get`. Only a picture that the agent made since it started, or that the user attached, is there. Any other path or address stays text. Ask again every few seconds while it shows. |
+| `yonder.media.get(src)` | The bytes of a picture as a data URL, for a `src` in the `media` of a turn that `yonder.chat.get` gave: `<img src={url}>` shows it, because a page has no network of its own. It fails for any other path; keep the text then. |
 
 ## The people
 
@@ -139,6 +139,8 @@ list again there.
 | `yonder.screen.list()` | `{ samples, mine }`: the samples and the screens of the user. |
 | `yonder.screen.use(id)` | Shows another screen. `"yonder"` is the default screen. |
 | `yonder.screen.rename(id, name)` | Gives a screen of the user a new name. It gives `{ n }`: the new version, or `null` when nothing changed. |
+| `yonder.environment.list()` | The computers that this phone is paired with: `{ name, current }`. A computer hidden in the Show list is left out, and the computer in use stays. On a computer the list is empty: a computer shows the environments as a filter and cannot switch. |
+| `yonder.environment.switch(name)` | Moves the phone to that computer, as the environment dropdown of the title bar does: `{ switched, restart }`. After a `restart`, the user closes and opens the app. The page is replaced by the screen of the new computer. |
 | `yonder.usage.get()` | The Claude Code usage: `{ week, session }` in percent, and `limits`. |
 | `yonder.apps.list()` | The apps of the agents that are not in the archive, the newest first: `{ id, title, icon, at, mouse, saved }`. `icon` is SVG markup, one emoji, or a picture as a data URL, or it is not there. Each screen has an Canvas tab. |
 | `yonder.apps.archived()` | The apps in the archive, with `archived`: the time when each one went there. Its files stay on the computer. |
@@ -148,12 +150,19 @@ list again there.
 | `yonder.apps.remove(id)` | Deletes an app and its files forever. Yonder asks the user first. Use it only for an app in the archive. |
 | `settings.appsView` | `"list"` or `"grid"`: how the user wants the Canvas tab, from `yonder.settings.get()`. Show the apps as a grid of icons with the name under each when it is `"grid"`, and change it with `yonder.settings.set("appsView", ...)`. |
 
+A screen that shows the environments draws the switch only when `yonder.environment.list()`
+gives another computer. The switch is the one of the environment dropdown of the default
+screen: the phone moves to that computer, and the page is replaced by the screen of the new
+computer, so the switch needs no state after the call. Show the computer in use with a tick,
+and hide the switch on a computer, where the list is empty.
+
 ## The phone and the tools
 
 | Call | What it does |
 |---|---|
 | `yonder.phone.ability(name, args)` | An ability of the phone. Name each one in `abilities` of theme.json. The user says yes once on the phone. See the list below. |
 | `yonder.tool(name, args)` | Any other MCP tool of Yonder, only when `tools` of theme.json names it. For the Canvas tab: `show_app`, `change_app` and `remove_app` (it archives a page; `forever` deletes it), and `preview` with `{ "action": "list" }` for the sites. |
+| `yonder.api(path, args)` | A call of this API by its name, such as `"mice.start"` or `"chat.subagents"`, only when `calls` of theme.json names it. `args` has the fields of that call. The host runs the same op, with its gates and its questions, so a page cannot skip them. A call that this table does not name reaches a page with no new build: add its name to `calls`. |
 
 ### The abilities of the phone
 
