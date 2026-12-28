@@ -44,11 +44,11 @@ import { Panel } from "./Panel";
 import { dropSync, giveSync, giveTunnel, onAccount, refreshAccount, saved, signOut, SITE, speech, staff, superuser } from "./account";
 import { ACCENTS, accentPicks, applyAccent, applyFonts, Dropdown, type Keys, DEFAULT_KEYS, KEY_SETTINGS, Settings, applyShortcuts, hit } from "./Settings";
 import { syncPhoneConfig } from "./phone-config";
-import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, marketLink, nameOf as screenName, onLook, onNotice, pickScreen, routes as routesNow, screenOfTab, shown as shownLook, tabIds, tabOfScreen, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
-import { isScreen, type Route, type Screen } from "./routes";
+import { copy, DEFAULT as DEFAULT_SCREEN, loadLook, loadPage, type Look as Theme, marketLink, nameOf as screenName, onLook, onNotice, pageCopy, pickScreen, routes as routesNow, screenOfTab, shown as shownLook, tabIds, tabOfScreen, tabTitle, themed, undoable, undoScreen, useLook } from "./look";
+import { isScreen, isView, SCREENS, type PageRoute, type Route, type Screen, type ViewRoute } from "./routes";
 import { PreviewBar } from "./Looks";
 import { LookBubble } from "./LookBubble";
-import { attach as attachApi, changed as apiChanged, ownerName, yonder } from "./api";
+import { attach as attachApi, changed as apiChanged, ownerName, snapshot, yonder } from "./api";
 import { ModBand, ModLines, ModPanes, type Mods } from "./Mods";
 import { OwnScreen } from "./OwnScreen";
 import TALK from "../bridge/talk.md?raw";
@@ -105,9 +105,9 @@ type FallbackIcon = Parameters<typeof iconFor>[1];
 const agentsIcon = (): IconName => iconFor(word.icon, "bird");
 const TAB_ICON: Record<Screen, FallbackIcon> = { agents: "bird", completed: "check", saved: "bookmark", closed: "door", preview: "layers", search: "search" };
 // The name of a route: the title of the theme, else the name of its view.
-const nameOfRoute = (r: Route) => tabTitle(r, TAB_NAME[r.screen]);
+const nameOfRoute = (r: Route) => tabTitle(r, isView(r) ? TAB_NAME[r.screen] : r.id);
 // The icon of a route: the icon of the theme, which can be an icon of the app or SVG markup, else the icon of its view.
-const iconOfRoute = (r: Route): IconName => (r.icon ? iconFor(r.icon, TAB_ICON[r.screen]) : r.screen === "agents" ? agentsIcon() : TAB_ICON[r.screen]);
+const iconOfRoute = (r: Route): IconName => (!isView(r) ? iconFor(r.icon, "layers") : r.icon ? iconFor(r.icon, TAB_ICON[r.screen]) : r.screen === "agents" ? agentsIcon() : TAB_ICON[r.screen]);
 // The view of the name of a tab: an id of a route of the theme, the name of a view (a tab of before), or nothing for
 // the Projects view, the Calls view and the New agent view.
 const viewOf = (name: string): Screen | undefined => screenOfTab(name) ?? (isScreen(name) ? name : undefined);
@@ -268,6 +268,54 @@ type Link = { fetch: typeof bridgeFetch; call: (tool: string, args: Record<strin
 const HERE_LINK: Link = { fetch: bridgeFetch, call: callTool, act };
 const LinkOf = createContext<Link>(HERE_LINK);
 
+// A tab that shows an installed screen in the content area (docs/wiki/screens.md). It is an own screen with the same frame
+// and the same gates (src/OwnScreen.tsx). A page that fails shows the reason in its tab, and the rest of the app stays.
+// A page that never gives the thread back stops the app too, because WebKit runs them on one thread. So the name of the
+// page stays in `pageStart` for its first 10 seconds, and a start that still finds it there does not open the page again.
+// shortcut: a page that hangs later still needs a restart of the app; run the frame in a process of its own to stop that.
+const PAGE_START = "pageStart";
+function PageTab({ route, mode, context, onBadge }: { route: PageRoute; mode: string; context: () => unknown; onBadge: (n: number) => void }) {
+  const [look, setLook] = useState<Theme | undefined>(() => pageCopy(route.screen));
+  const [error, setError] = useState(() => (localStorage.getItem(PAGE_START) === route.screen ? "It stopped the app the last time that it opened." : ""));
+  const [missing, setMissing] = useState(""); // Why there is no page to show yet.
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    // It asks again until it has the page: a start can come before the computer answers, and a screen can come later.
+    const load = () =>
+      void loadPage(route.screen).then((l) => {
+        if (!live) return;
+        setMissing(l ? "" : l === null ? "Your computer gives no answer." : `The screen "${route.screen}" is not installed.`);
+        if (l !== null) setLook((old) => (JSON.stringify(old) === JSON.stringify(l) ? old : l));
+        if (!l) timer = setTimeout(load, 3000);
+      });
+    load();
+    return () => ((live = false), clearTimeout(timer));
+  }, [route.screen, tries]);
+  const why = error || (look && look.kind !== "screen" ? `"${route.screen}" is a style, and a tab shows a screen.` : "");
+  const runs = !!look && !why;
+  useEffect(() => {
+    if (!runs) return;
+    localStorage.setItem(PAGE_START, route.screen);
+    // The page of the tab before goes away after this one came, so each takes away only its own name.
+    const done = () => localStorage.getItem(PAGE_START) === route.screen && localStorage.removeItem(PAGE_START);
+    const timer = setTimeout(done, 10_000);
+    addEventListener("pagehide", done);
+    document.addEventListener("visibilitychange", done);
+    return () => void (done(), clearTimeout(timer), removeEventListener("pagehide", done), document.removeEventListener("visibilitychange", done));
+  }, [runs, route.screen, tries]);
+  if (why)
+    return (
+      <Empty title="This page did not start">
+        <span className="page-error">{why}</span>
+        <button onClick={() => (setError(""), setTries((n) => n + 1))}>Try again</button>
+      </Empty>
+    );
+  if (!look) return missing ? <Empty title="No page here"><span className="page-error">{missing}</span></Empty> : null;
+  return <OwnScreen key={tries} id={route.screen} look={look} mode={mode} route={{ id: route.id, screen: route.screen, mode: "tab" }} context={context} onBadge={onBadge} onError={setError} />;
+}
+
 export function App() {
   // `theme` is the choice: light, dark or system. `shownTheme` is the theme on the screen, and system follows the device.
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? systemTheme());
@@ -425,10 +473,22 @@ export function App() {
   const inBar = (id: string) => routes.some((r) => r.id === id);
   // A saved view gives the tab that shows its view, or a tab of the bar. A view that the theme does not show, and no
   // view at all, give the first tab.
-  const [tab, setTab] = useState(() =>
-    resumed.tab === "projects" || resumed.tab === "calls" ? resumed.tab : tabOfScreen(viewOf(resumed.tab ?? "") ?? "agents"));
-  // A new screen brings a new bar: a tab that the routes no longer have goes to the first one.
-  if (tab !== "projects" && tab !== "calls" && !routes.some((r) => r.id === tab)) setTab(routes[0].id);
+  const [tab, setTab] = useState<string>(() => {
+    if (resumed.tab === "projects" || resumed.tab === "calls") return resumed.tab;
+    const view = viewOf(resumed.tab ?? "");
+    return (routes.find((r) => r.id === resumed.tab) ?? routes.find((r) => r.screen === view) ?? routes[0]).id;
+  });
+  // A new screen brings a new bar: a tab that it does not have goes to the first one.
+  const barKey = routes.map((r) => r.id).join("\n");
+  const [lastBar, setLastBar] = useState(barKey);
+  if (lastBar !== barKey) {
+    setLastBar(barKey);
+    if (tab !== "projects" && tab !== "calls" && !inBar(tab)) setTab(routes[0].id);
+  }
+  // A view that the theme hides, opened by a link, the voice or the search key: it has a panel, and no tab in the bar.
+  const panels: Route[] = !inBar(tab) && isScreen(tab) ? [...routes, { id: tab, screen: tab }] : routes;
+  // The number that a page tab sets on its tab (yonder.tab.badge), by the id of the tab.
+  const [badges, setBadges] = useState<Record<string, number>>({});
   // The Projects view has no tab in the bar, so Base UI cannot find its side, and it slid in from the right. The
   // Projects view is at the left of the Agents tab, so it slides in from the left, and the tab after it from the right.
   const [slide, setSlide] = useState({ from: tab, dir: "" });
@@ -1646,8 +1706,8 @@ export function App() {
             list.find((r) => r.id === next) ??
             list.find((r) => nameOfRoute(r).toLowerCase() === want) ??
             list.find((r) => r.screen === want) ??
-            list.find((r) => TAB_NAME[r.screen].toLowerCase() === want);
-          const views = ["projects", "calls"];
+            list.filter(isView).find((r) => TAB_NAME[r.screen].toLowerCase() === want);
+          const views = ["projects", "calls", ...SCREENS];
           if (!route && !views.includes(next))
             return `Error: the tab must be one of ${[...list.map((r) => `${r.id} (${nameOfRoute(r)})`), "projects (the workspaces)", "calls (the calls of the past)"].join(", ")}.`;
           setTab(route?.id ?? next);
@@ -1812,8 +1872,9 @@ export function App() {
     if (!w) return `No agent has the number ${num}.`;
     const view = tabOf(w);
     const on = viewOf(viewRef.current.tab);
-    if (stay && view !== on && viewRef.current.tab !== "projects")
-      return `The screen stays on the ${on ? TAB_NAME[on] : "workspaces"} tab, because the user goes through it. Agent ${w.num} is on the ${TAB_NAME[view]} tab: do NOT tell about it. Tell about the next agent of the ${on ? TAB_NAME[on] : "workspaces"} tab, or say that there are no more.`;
+    // On a page tab and on the workspaces, the user goes through no list of the app.
+    if (stay && view !== on && (on || viewRef.current.tab === "calls"))
+      return `The screen stays on the ${on ? TAB_NAME[on] : "calls"} tab, because the user goes through it. Agent ${w.num} is on the ${TAB_NAME[view]} tab: do NOT tell about it. Tell about the next agent of the ${on ? TAB_NAME[on] : "calls"} tab, or say that there are no more.`;
     openWorker(w);
     return `The screen now shows the conversation of agent ${w.num}, "${w.name}", on the ${TAB_NAME[view]} tab.`;
   }
@@ -2931,6 +2992,16 @@ export function App() {
   const [later, setLater] = useState<string[]>([]);
   const [front, setFront] = useState("");
   const needs = workers.filter((w) => w.ask && w.status !== "closed" && !replied.includes(w.ask.id));
+  // What a page gets at its first paint and from yonder.context.refresh() (`snapshot` in src/api.ts), made when it asks.
+  const pageContext = () =>
+    snapshot({
+      projects,
+      usage: claude,
+      environment: phone ? [{ name: hereName || HERE, current: true }, ...envs.map((e) => ({ name: e.name, current: false }))] : [],
+      counts: { agents: lists.agents.length, completed: lists.completed.length, saved: lists.saved.length, closed: lists.closed.length },
+      theme: shownTheme,
+      phone,
+    });
   const asker = needs.find((w) => w.ask!.id === front && !later.includes(front)) ?? needs.find((w) => !later.includes(w.ask!.id));
   // Review blurs the field, because a tap on a button of iOS leaves the focus in the field, and `typing` holds the sheet.
   const review = (id: string) => ((document.activeElement as HTMLElement | null)?.blur(), setFront(id), setLater((l) => l.filter((x) => x !== id)));
@@ -3087,7 +3158,7 @@ export function App() {
   // tab bar, a text field and an open conversation keep theirs.
   const onPanStart = (e: ReactTouchEvent) => {
     const el = e.target as HTMLElement;
-    const skip = e.touches.length > 1 || sheet || !(inBar(tab) || tab === "projects") || el.closest(".tablist, .reach, .app-row, input, textarea, [role=menu]");
+    const skip = e.touches.length > 1 || sheet || !(viewOf(tab) || tab === "projects") || el.closest(".tablist, .reach, .app-row, input, textarea, [role=menu]");
     pan.current = skip ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
   const onPanEnd = (e: ReactTouchEvent) => {
@@ -3148,6 +3219,9 @@ export function App() {
   // the same names, counts and icons as the bar of the page.
   // A theme can hide, order and name the tabs (src/routes.ts).
   const chromeTabs = routes.map((r) => {
+    // A page tab has the number that its page sets, as a badge. A native chrome before version 5 has it in the title.
+    const badge = badges[r.id];
+    if (!isView(r)) return { id: r.id, title: `${badge && chromeVersion < 5 ? `${badge} ` : ""}${nameOfRoute(r)}`, icon: iconOfRoute(r), ...(badge && { badge: String(badge) }) };
     // The Done tab counts all its agents, as the bar of the page.
     // The Canvas tab shows the count of the approvals that wait as a badge, so that it does not read "1 Apps". A native
     // chrome before version 5 has no badge, so it keeps the count in the title.
@@ -3210,7 +3284,7 @@ export function App() {
   };
   // The panel of a view with a list of agents (tabOf): its rows, and the words of its empty state. Two tabs of one view
   // (src/routes.ts) get one panel each, and each shows the rows of its own view.
-  const listPanel = (r: Route) => {
+  const listPanel = (r: ViewRoute) => {
     const t = r.screen as (typeof LISTS)[number];
     return (
       <>
@@ -3748,7 +3822,7 @@ export function App() {
       {error && <Toast key={error} text={signedOut ? `${signedOut.name} is not signed in.` : error} action={toastAction} onClose={() => setError("")} />}
       {/* An own screen over the whole default screen, and the bar of a preview (src/look.ts). */}
       {look.look.kind === "screen" && (
-        <OwnScreen id={look.id} look={look.look} mode={shownTheme} />
+        <OwnScreen id={look.id} look={look.look} mode={shownTheme} context={pageContext} />
       )}
       {/* An attached picture: in the viewer of the chat after a tap, and large over the screen while a hold lasts. */}
       <Dialog.Root open={!!big} onOpenChange={(o) => !o && setBig(undefined)}>
@@ -3782,7 +3856,7 @@ export function App() {
           inert={cover || undefined}
           // On the Mac, an open conversation hides the tabs. Not with a :has() rule of app.css: WebKit sometimes keeps them
           // hidden after the conversation closes, and the user sees an empty Done tab with no tabs.
-          hidden={(!phone && !!openedAgent && inBar(tab) && viewOf(tab) !== "preview" && (viewOf(tab) === "search" || !!current)) || undefined}
+          hidden={(!phone && !!openedAgent && !!viewOf(tab) && viewOf(tab) !== "preview" && (viewOf(tab) === "search" || !!current)) || undefined}
           activateOnFocus
           loopFocus={false}
           onClick={(e) => (e.target as HTMLElement).closest('[aria-selected="true"]') && setOpened("")}
@@ -3792,7 +3866,8 @@ export function App() {
             // The counts of a view: the Done tab counts all its agents, as "2 Done", in a plain color, and the Closed
             // tab counts none. With another computer picked in the environment dropdown, the count is of its agents.
             const key = r.screen as keyof typeof lists;
-            const n = r.screen === "closed" || !(key in lists) ? 0 : showHere ? lists[key].length : others.flatMap(farWs).filter((w) => tabOf(w) === r.screen).length;
+            // A page sets the number of its own tab.
+            const n = !isView(r) ? (badges[r.id] ?? 0) : r.screen === "closed" || !(key in lists) ? 0 : showHere ? lists[key].length : others.flatMap(farWs).filter((w) => tabOf(w) === r.screen).length;
             const count = n > 0 && n;
             return (
               <Tabs.Tab key={r.id} value={r.id} style={{ order: at }}>
@@ -3971,9 +4046,11 @@ export function App() {
         </Tabs.Panel>
 
         {/* One panel for each tab of the bar (src/routes.ts): a view with two tabs gets a panel for each of them. */}
-        {routes.map((r) => (
+        {panels.map((r) => (
           <Tabs.Panel key={r.id} className="panel" value={r.id}>
-            {LISTS.includes(r.screen as (typeof LISTS)[number]) ? listPanel(r) : r.screen === "preview" ? canvasPanel() : searchPanel(r)}
+            {!isView(r) ? (
+              <PageTab key={r.screen} route={r} mode={shownTheme} context={pageContext} onBadge={(n) => setBadges((b) => ({ ...b, [r.id]: n }))} />
+            ) : LISTS.includes(r.screen as (typeof LISTS)[number]) ? listPanel(r) : r.screen === "preview" ? canvasPanel() : searchPanel(r)}
           </Tabs.Panel>
         ))}
 
@@ -7842,8 +7919,11 @@ function screen({ tab, project, agents, images, videos = [], pastes = 0, uploadi
   // The view and the name of the tab on the screen: the theme names its tabs, and two tabs can show one view.
   const view = viewOf(tab);
   const title = nameOfScreen(view ?? "agents", tab);
+  const page = routesNow().find((r) => r.id === tab && !isView(r));
   const shown = tab === "calls"
     ? "The user looks at the calls of the past, the transcripts of past voice calls."
+    : page
+    ? `The user looks at the ${nameOfRoute(page)} tab, a page of their own.`
     : view === "search"
     ? `The user looks at the ${title} tab: a field that finds agents in all the workspaces, also the done and closed ones.`
     : view === "preview"

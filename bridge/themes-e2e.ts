@@ -53,8 +53,8 @@ process.env.YONDER_PORT = String(PORT); // relay.ts takes the mark only with a t
 const bin = writeMock(HOME, CONFIG, join(TMP, "projects"));
 
 // The themes of the routes (section 4): a folder of the bridge (bridge/ui.ts), because a theme of the check is not a
-// sample of themes/. The first gives its own order and names, two tabs of the agents, and a tab of a view that Yonder
-// does not have. The second has no route of a view, so the bar of the default screen shows.
+// sample of themes/. The first gives its own order and names, two tabs of the agents, and a tab whose screen has a
+// name that no screen can have. The second has no route of a view, so the bar of the default screen shows.
 const ROUTE_THEME = "route-test";
 const UNKNOWN_THEME = "route-unknown";
 for (const [name, theme] of [
@@ -67,11 +67,11 @@ for (const [name, theme] of [
         { id: "all", screen: "agents", title: "Everything" },
         { id: "finished", screen: "completed", title: "Finished" },
         { id: "bin", screen: "closed", title: "Bin" },
-        { id: "ghost", screen: "nowhere", title: "Ghost" },
+        { id: "ghost", screen: "no/where", title: "Ghost" },
       ],
     },
   ],
-  [UNKNOWN_THEME, { name: "Unknown views", tabs: [{ id: "ghost", screen: "nowhere" }] }],
+  [UNKNOWN_THEME, { name: "Unknown views", tabs: [{ id: "ghost", screen: "no/where" }] }],
 ] as const) {
   mkdirSync(join(CONFIG, "themes", name), { recursive: true });
   writeFileSync(join(CONFIG, "themes", name, "theme.json"), JSON.stringify(theme, null, 2) + "\n");

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { DEFAULT_ROUTES, routesOf, SCREENS } from "./routes";
+import { DEFAULT_ROUTES, isView, routesOf, SCREENS } from "./routes";
 
 test("a theme with no tabs keeps the tabs of the default screen", () => {
   expect(routesOf(undefined)).toBe(DEFAULT_ROUTES);
@@ -41,17 +41,19 @@ test("a tab of an older theme gives only its id, which is its view", () => {
   ]);
 });
 
-test("an unknown screen takes the view of the id, and a tab with neither is dropped", () => {
+test("a screen that is no view is a page, and the id of a view keeps its view", () => {
   const routes = routesOf([
-    { id: "inbox", screen: "nowhere", title: "Inbox" },
+    { id: "inbox", screen: "inbox-page", title: "Inbox" },
     { id: "closed", screen: "preview" },
+    { id: "saved", screen: "inbox-page" },
     { id: "ghost" },
   ]);
-  expect(routes.map((r) => [r.id, r.screen])).toEqual([["closed", "preview"]]);
+  expect(routes.map((r) => [r.id, r.screen, isView(r)])).toEqual([["inbox", "inbox-page", false], ["closed", "preview", true], ["saved", "saved", true]]);
+  expect(routesOf(routes)).toEqual(routes);
 });
 
 test("a theme whose tabs show no view keeps the default bar", () => {
-  expect(routesOf([{ id: "ghost" }, { id: "phantom", screen: "elsewhere" }, null, "inbox", 7])).toBe(DEFAULT_ROUTES);
+  expect(routesOf([{ id: "ghost" }, { id: "phantom", screen: "../else where" }, null, "inbox", 7])).toBe(DEFAULT_ROUTES);
 });
 
 test("a tab takes no id of a view that is not in the bar", () => {

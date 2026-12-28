@@ -484,12 +484,15 @@ export function tryPage(look: Look, given?: object[]) {
   // The API of a page (src/OwnScreen.tsx), version 2 and version 1, with the made-up data.
   const sdk = `<script>(()=>{const subs={};const mice=${JSON.stringify(mice)};const turns=${JSON.stringify(turns)};const call={phase:"idle",muted:false};
 const ok=async()=>({ok:true}),on=(e)=>(f)=>((subs[e]=subs[e]||[]).push(f),()=>{});
-window.yonder={word:{one:"agent",many:"agents",One:"Agent",Many:"Agents"},ready:async()=>{window.__ready=true;document.title=document.title||"ready"},
-mice:Object.assign(async()=>mice,{list:async()=>mice,closed:async()=>[],on:on("mice"),start:async()=>({num:15}),send:ok,stop:ok,done:ok,close:ok,rename:ok,avatar:ok}),chat:{get:async()=>turns,subs:async()=>[]},media:{get:async()=>${JSON.stringify(PICTURE)}},
-call:{state:async()=>call,on:on("call"),start:async()=>call,end:async()=>call,mute:async()=>call},dictation:{start:ok,stop:async()=>"Make the hero one line",cancel:ok,on:on("dictation")},projects:{list:async()=>${JSON.stringify(projects)},current:async()=>({name:"All projects",path:"*"}),select:ok,on:on("project")},
-usage:{get:async()=>(${JSON.stringify(usage)})},approvals:{list:async()=>[],answer:ok},settings:{get:async()=>({}),schema:async()=>[],set:ok,open:ok},screen:{list:async()=>[],use:ok},
+window.yonder={word:{one:"agent",many:"agents",One:"Agent",Many:"Agents"},
+route:{id:"try",screen:"try",mode:"full"},context:{workers:mice,closed:[],projects:${JSON.stringify(projects)},approvals:[],usage:${JSON.stringify(usage)},people:{people:[],me:null},environment:[],call,theme:{mode:"light"},device:{phone:true,mac:false},counts:{agents:mice.length,completed:0,saved:0,closed:0},at:Date.now(),refresh:async()=>window.yonder.context},tab:{badge:ok},
+people:{list:async()=>({people:[],me:null}),scope:async()=>"mine",setScope:ok},environment:{list:async()=>[],switch:ok},level:()=>()=>{},theme:()=>"light",api:ok,
+attach:{camera:async()=>null,photo:async()=>null,file:async()=>null,paste:async()=>null,location:async()=>null,version:async()=>null},apps:{list:async()=>[],archived:async()=>[],open:ok,archive:ok,restore:ok,remove:ok},ready:async()=>{window.__ready=true;document.title=document.title||"ready"},
+mice:Object.assign(async()=>mice,{list:async()=>mice,closed:async()=>[],on:on("mice"),start:async()=>({num:15}),send:ok,stop:ok,done:ok,close:ok,rename:ok,avatar:ok,choices:async()=>({models:[],efforts:[],modes:[]})}),chat:{get:async()=>turns,subs:async()=>[]},media:{get:async()=>${JSON.stringify(PICTURE)}},
+call:{state:async()=>call,on:on("call"),start:async()=>call,end:async()=>call,mute:async()=>call},dictation:{start:ok,stop:async()=>"Make the hero one line",cancel:ok,on:on("dictation")},projects:{list:async()=>${JSON.stringify(projects)},current:async()=>({name:"All projects",path:"*"}),select:ok,on:on("project"),star:ok,icon:async()=>""},
+usage:{get:async()=>(${JSON.stringify(usage)})},approvals:{list:async()=>[],answer:ok},settings:{get:async()=>({}),schema:async()=>[],set:ok,open:ok},screen:{list:async()=>[],use:ok,rename:ok},
 phone:{ability:ok},tool:async()=>(${JSON.stringify({ claude_code_usage: limits.map((l) => `${l.name}: ${l.percent}% used`) })}),icon:()=>"",icons:[],
-mouse:async()=>turns,send:ok,start:async()=>({num:15}),done:ok,close:ok,open:async()=>null,on:(e,f)=>on(e)(f)};})();</script>`;
+mouse:async()=>turns,send:ok,start:async()=>({num:15}),done:ok,close:ok,open:async()=>null,on:(e,f)=>on(e)(f)};window.yonder.workspaces=window.yonder.projects;})();</script>`;
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${sdk}${look.page ?? ""}`;
 }
 
