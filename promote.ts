@@ -8,7 +8,8 @@
 //   3. The App Store: the editable App Store version gets the version of the newest TestFlight build at or under the
 //      version, the build, "After approval", and a submission for review. An approved version that waits for its
 //      release (PENDING_DEVELOPER_RELEASE) is released first. The step skips, with a note, when that build is live
-//      already (no new iPhone build) or when a version is still in review.
+//      already (no new iPhone build) or when a version is still in review. It stops when that build is older than the code
+//      of the version, because an approved build cannot come back.
 //   4. Google Play: the bundle of the version goes to the production track, for all users. It needs a service
 //      account: GOOGLE_PLAY_KEY (the JSON, or its base64) or ~/.config/yonder/google-play.json. With no production
 //      access yet, the step skips with a note.
@@ -20,7 +21,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { version as headVersion } from "./version";
+import { behind, version as headVersion } from "./version";
 
 const root = import.meta.dir;
 const dry = process.argv.includes("--dry-run");
@@ -127,7 +128,15 @@ async function appStore() {
   const busy = versions.find((v) => ["WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PROCESSING_FOR_APP_STORE"].includes(v.attributes.appStoreState));
   if (busy) return console.log(`  skipped: the App Store version ${busy.attributes.versionString} is ${busy.attributes.appStoreState}. The next release sends the newer build.`);
   // The iPhone app builds only when ios/ changes, so most releases have no new iPhone build.
-  if (versions.some((v) => v.attributes.versionString === ios && v.attributes.appStoreState === "READY_FOR_SALE")) return console.log(`  skipped: ${ios} is live already, and no newer iPhone build is out`);
+  // A paired iPhone gets a newer screen over the air, so a live build is old only when its native code is.
+  const live = versions.some((v) => v.attributes.versionString === ios && v.attributes.appStoreState === "READY_FOR_SALE");
+  const old = behind(ios, tagged ? `v${version}` : "HEAD");
+  if (live && !old.some((f) => f.startsWith("ios/"))) return console.log(`  skipped: ${ios} is live already, and no newer iPhone build is out`);
+  if (old.length)
+    throw new Error(
+      `the newest iPhone build is ${ios}, and ${old.length} files of the iPhone app changed after it, such as ${old.slice(0, 3).join(", ")}. Nothing went to Apple. ` +
+        `Build the iPhone app of this version first (the dispatch with client_payload[phones]=true, see release.yml), then run the promotion again with --ios.`,
+    );
   // READY_FOR_REVIEW: the version is in a draft submission, for example with subscriptions. The
   // submission then sends the subscriptions with it.
   const editable = versions.find((v) => ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"].includes(v.attributes.appStoreState));

@@ -152,6 +152,9 @@ Linux and Windows, and the Android APK.
   a build that uploaded. A merge whose build still runs or failed has no tag, so it does not go to production.
 - **A bad release reaches each user at once.** `bun run rollback production all` gives the version before back to
   the computers. The stores and Android cannot go back: revert the pull request on `dev`, and release again.
+- **The promotion sends Apple no iPhone build that is older than its version** (`behind` in `version.ts`). The iPhone
+  app builds only when its native shell changes, so the newest build can hold an older screen, and an approved build
+  cannot come back. The App Store step then stops, and it names the files.
 - **No MCP tool releases**, because a user of Yonder never releases Yonder. The release workflows and the `release`
   skill of the maintainers are outside this repository. `promote.ts` has the steps of production.
 

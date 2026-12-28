@@ -50,7 +50,7 @@ jobs:
       - name: Front end build
         run: bun run build
       - name: Unit tests
-        run: bun test src
+        run: bun test src ./version.test.ts
       - name: Agent names
         run: bun src/names.ts
       - name: Close when done rule
