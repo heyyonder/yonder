@@ -136,6 +136,8 @@ class App {
       }
     };
     await this.until(async () => (phone().ui ?? "yonder") === theme && phone().theme === look, `the bridge keeps ${theme} in the ${look} look`);
+    // The app opens the last chat again after a load (`view` in src/App.tsx). That chat would cover the list.
+    await this.page.evaluate(() => localStorage.removeItem("view"));
     await this.page.reload();
     await this.insets();
     if (SAMPLES[theme]().kind === "screen") {
