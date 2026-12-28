@@ -9,7 +9,7 @@ import { behind, PRIOR } from "./version";
 const dir = mkdtempSync(join(tmpdir(), "yonder-version-"));
 const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir });
 git("init", "-q");
-for (const file of ["ios/App.swift", "src/App.tsx", "bridge/main.ts", "ios/store/notes.md", "docs/a.md"]) {
+for (const file of ["ios/App.swift", "src/App.tsx", "bridge/main.ts", "ios/store/notes.md", "docs/x"]) {
   mkdirSync(join(dir, dirname(file)), { recursive: true });
   writeFileSync(join(dir, file), file);
   git("add", "-A");
