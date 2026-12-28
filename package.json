@@ -31,6 +31,7 @@
     "deploy-updates": "cd updates && wrangler deploy",
     "check-updates": "bun updates/check.ts",
     "test": "bun bridge/check.ts",
+    "check-units": "for f in src/*.test.ts *.test.ts; do bun test \"./$f\" || exit 1; done",
     "check-relay": "bun relay/check.ts",
     "check-bridge": "bun bridge/plugin-settings.ts && bun bridge/runtimes/claude.ts && bun bridge/runtimes/hermes.ts && bun bridge/marketplace-check.ts && bun bridge/schedule-check.ts && bun bridge/start-check.ts && bun bridge/summary-check.ts",
     "check-playground": "bun bridge/playground-check.ts",

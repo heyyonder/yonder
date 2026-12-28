@@ -49,8 +49,9 @@ jobs:
         run: bun run check
       - name: Front end build
         run: bun run build
+      # Each file has its own process: a test that replaces a module (mock.module) does it for the whole process.
       - name: Unit tests
-        run: bun test src ./version.test.ts ./release.test.ts
+        run: bun run check-units
       - name: Agent names
         run: bun src/names.ts
       - name: Close when done rule
