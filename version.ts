@@ -56,4 +56,12 @@ export function behind(build: string, to = "HEAD", cwd = HERE) {
   return git(cwd, "diff", "--name-only", commit, to, "--", "ios", ...FRONT, ":!ios/store", ":!*.test.ts", ":!*-check.ts").split("\n").filter(Boolean);
 }
 
+// The files of a version on its GitHub release, for each computer (release-app, release-omarchy and release-windows).
+export const filesOf = (platform: "mac" | "linux" | "windows", v: string) =>
+  ({
+    mac: [`Yonder-${v}.dmg`, `Yonder-${v}.app.tar.gz`],
+    linux: ["x64", "arm64"].flatMap((a) => [`yonder-linux-${a}-${v}.tar.gz`, `yonder-linux-${a}-${v}.tar.gz.sig`]),
+    windows: [`yonder-windows-x64-${v}.zip`, `yonder-windows-x64-${v}.zip.sig`],
+  })[platform];
+
 if (import.meta.main) console.log(version());
