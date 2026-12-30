@@ -37,21 +37,21 @@ echo "backgrounded · abcd1234"
 );
 const WORK = join(home, "work");
 mkdirSync(WORK);
-const PIERRE = { id: "pierre", name: "Pierre", main: true, devices: [{ id: "PPPP1111PPPP1111" }] };
+const ALEX = { id: "alex", name: "Alex", main: true, devices: [{ id: "PPPP1111PPPP1111" }] };
 const MARCO = { id: "marco", name: "Marco", profile: "Marco CC", workspace: "no-such-workspace", devices: [{ id: "MMMM2222MMMM2222" }] };
 const config = (extra: Record<string, unknown>) => {
   const file = join(CONFIG, "config.json");
   const now = JSON.parse(readFileSync(file, "utf8"));
   writeFileSync(file, JSON.stringify({ ...now, ...extra }));
 };
-writeFileSync(join(CONFIG, "config.json"), JSON.stringify({ sumUp: false, textUp: false, people: [PIERRE, MARCO], profiles: [{ id: "pm", name: "Marco CC", cli: "claude" }] }));
+writeFileSync(join(CONFIG, "config.json"), JSON.stringify({ sumUp: false, textUp: false, people: [ALEX, MARCO], profiles: [{ id: "pm", name: "Marco CC", cli: "claude" }] }));
 const task = (id: string, num: number, owner?: string) => ({ id, num, sessionId: `00000000-0000-4000-8000-00000000000${num}`, name: id, project: "work", path: WORK, task: id, status: "done", activity: "", result: "", unread: false, startedAt: 1, updatedAt: 1, ...(owner && { owner }) });
-writeFileSync(join(CONFIG, "state.json"), JSON.stringify({ workers: [task("old1", 1), task("pier2", 2, "pierre"), task("marc3", 3, "marco")] }));
+writeFileSync(join(CONFIG, "state.json"), JSON.stringify({ workers: [task("old1", 1), task("own2", 2, "alex"), task("marc3", 3, "marco")] }));
 
 const { CLAUDE_CONFIG_DIR: _, ...parent } = process.env;
 const bridge = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env: { ...parent, HOME: home, YONDER_PORT: String(PORT), YONDER_OWNER_CHECK: "no", PATH: `${join(home, ".local/bin")}:${parent.PATH}` }, stdout: "ignore", stderr: "pipe" });
 
-// One MCP client for each device: a phone of Pierre, a phone of Marco, and no device (a program on the computer).
+// One MCP client for each device: a phone of Alex, a phone of Marco, and no device (a program on the computer).
 const clients = new Map<string, Client>();
 async function call(device: string, name: string, args: Record<string, unknown> = {}) {
   let client = clients.get(device);
@@ -80,15 +80,15 @@ try {
   assert(up, `the bridge starts on port ${PORT}`);
 
   const pm = await people(M);
-  assert(pm.me === "marco" && pm.people.map((p: { id: string }) => p.id).join() === "pierre,marco" && pm.people[0].main, "/people names the people and the person of the phone");
-  assert((await people("")).me === "pierre", "a program on the computer is the main person");
+  assert(pm.me === "marco" && pm.people.map((p: { id: string }) => p.id).join() === "alex,marco" && pm.people[0].main, "/people names the people and the person of the phone");
+  assert((await people("")).me === "alex", "a program on the computer is the main person");
   assert((await ids(M)) === "marc3", "Marco lists only his tasks");
-  { const got = await ids(P); assert(got === "old1,pier2", `Pierre lists his tasks and the tasks with no owner (got ${got})`); }
-  assert((await ids(M, { scope: "all" })) === "marc3,old1,pier2", "scope all lists the tasks of each person");
+  { const got = await ids(P); assert(got === "old1,own2", `Alex lists his tasks and the tasks with no owner (got ${got})`); }
+  assert((await ids(M, { scope: "all" })) === "marc3,old1,own2", "scope all lists the tasks of each person");
   const short = await call(M, "list_workers", { scope: "all" });
   assert(short.list.find((w: { id: string }) => w.id === "marc3")?.owner === "Marco" && short.counts.completed === 3, "the short list names the owner of each task in scope all");
 
-  // Each phone has its own look (looks.json). A pick of Marco, and an order of his agent, change nothing for Pierre.
+  // Each phone has its own look (looks.json). A pick of Marco, and an order of his agent, change nothing for Alex.
   type Config = Record<string, unknown> & { own?: { new: boolean; sync: boolean } };
   const look = (device: string, patch?: object, query = ""): Promise<Config> =>
     fetch(`${BASE}/phone-config${query}`, { headers: { "content-type": "application/json", ...(device && { "x-yonder-device": device }) }, ...(patch && { method: "POST", body: JSON.stringify(patch) }) }).then((r) => r.json());
@@ -97,7 +97,7 @@ try {
   assert(fresh.ui === "terminal" && fresh.stt === "whisper" && fresh.own?.new && fresh.own.sync, "a new phone starts with the look of the computer");
   await look(P, { ui: "dots", theme: "dark" });
   await look(M, { ui: "duet", theme: "light" });
-  assert((await look(P)).ui === "dots" && (await look(P)).theme === "dark" && (await look("")).ui === "terminal", "a pick of Marco changes neither the phone of Pierre nor the window");
+  assert((await look(P)).ui === "dots" && (await look(P)).theme === "dark" && (await look("")).ui === "terminal", "a pick of Marco changes neither the phone of Alex nor the window");
   const use = (device: string, name: string, args: Record<string, unknown>) => call(device, name, args).catch((e) => { if (!(e instanceof SyntaxError)) throw e; });
   await use(M, "customize", { action: "use", screen: "muse" });
   assert((await look(M)).ui === "muse" && (await look(P)).ui === "dots" && (await look("")).ui === "terminal", "customize of Marco changes only his phone");
@@ -135,14 +135,14 @@ try {
   const started = JSON.parse(readFileSync(join(CONFIG, "state.json"), "utf8")).workers.find((w: { task: string }) => w.task === "fix the build");
   assert(started?.owner === "marco" && started.profile === "pm", "a start of Marco has his owner and his default profile");
 
-  // A message of Pierre to the task of Marco tells the agent that Pierre speaks. The owner stays Marco. The message waits
+  // A message of Alex to the task of Marco tells the agent that Alex speaks. The owner stays Marco. The message waits
   // until the start ends: a message during the start waits in the queue, and the check then gave up after 10 seconds.
   const statusOf = () => JSON.parse(readFileSync(join(CONFIG, "state.json"), "utf8")).workers.find((w: { id: string }) => w.id === started.id)?.status;
   for (let i = 0; i < 150 && statusOf() === "running"; i++) await Bun.sleep(100);
   await call(P, "message_worker", { worker: started.id, message: "also update the docs" }).catch(() => {});
   let resumed = "";
   for (let i = 0; i < 100 && !resumed.includes("also update the docs"); i++) await Bun.sleep(100), (resumed = readFileSync(join(home, "claude-args.txt"), "utf8"));
-  assert(resumed.slice(resumed.indexOf("also update the docs")).includes("<from>Pierre</from>"), "a message of Pierre ends with <from>Pierre</from>");
+  assert(resumed.slice(resumed.indexOf("also update the docs")).includes("<from>Alex</from>"), "a message of Alex ends with <from>Alex</from>");
   const after = JSON.parse(readFileSync(join(CONFIG, "state.json"), "utf8")).workers.find((w: { id: string }) => w.id === started.id);
   assert(after?.owner === "marco", "a message of another person keeps the owner");
 
@@ -154,29 +154,29 @@ try {
   // The lists before the edits of the file, which the checks below compare with.
   const marcos = await ids(M);
   const everyone = await ids(M, { scope: "all" });
-  assert(marcos.split(",").includes(started.id) && !marcos.includes("pier2") && everyone.includes("pier2"), "the new tasks of Marco are in his list only");
+  assert(marcos.split(",").includes(started.id) && !marcos.includes("own2") && everyone.includes("own2"), "the new tasks of Marco are in his list only");
 
   // "Close all on Done" of Marco closes only his tasks.
   await call(M, "close_worker", { tab: "completed" });
   const closed = JSON.parse(readFileSync(join(CONFIG, "state.json"), "utf8")).workers as { id: string; status: string }[];
-  assert(closed.find((w) => w.id === "marc3")?.status === "closed" && closed.find((w) => w.id === "pier2")?.status === "done" && closed.find((w) => w.id === "old1")?.status === "done", "a group close of Marco leaves the tasks of Pierre open");
+  assert(closed.find((w) => w.id === "marc3")?.status === "closed" && closed.find((w) => w.id === "own2")?.status === "done" && closed.find((w) => w.id === "old1")?.status === "done", "a group close of Marco leaves the tasks of Alex open");
 
-  // An agent moves the phone of Marco to Pierre with an edit of the file: it applies at the next request.
-  config({ people: [{ ...PIERRE, devices: [...PIERRE.devices, ...MARCO.devices] }, { ...MARCO, devices: [] }] });
+  // An agent moves the phone of Marco to Alex with an edit of the file: it applies at the next request.
+  config({ people: [{ ...ALEX, devices: [...ALEX.devices, ...MARCO.devices] }, { ...MARCO, devices: [] }] });
   await Bun.sleep(50);
-  assert((await people(M)).me === "pierre" && (await ids(M)) === "old1,pier2", "an edit of the file moves a phone at once, with no restart");
-  config({ people: [PIERRE, { ...MARCO, name: "Marc" }] });
+  assert((await people(M)).me === "alex" && (await ids(M)) === "old1,own2", "an edit of the file moves a phone at once, with no restart");
+  config({ people: [ALEX, { ...MARCO, name: "Marc" }] });
   await Bun.sleep(50);
   assert((await people(M)).people[1].name === "Marc" && (await ids(M)) === marcos, "a rename keeps the tasks of the person");
 
   // A list that is not valid keeps the last good list.
-  config({ people: [PIERRE, { ...MARCO, devices: PIERRE.devices }] });
+  config({ people: [ALEX, { ...MARCO, devices: ALEX.devices }] });
   await Bun.sleep(50);
   assert((await people(M)).me === "marco" && (await ids(M)) === marcos, "a list that is not valid keeps the last good list");
   assert(Array.isArray(JSON.parse(readFileSync(join(CONFIG, "config.json"), "utf8")).people), "the bridge does not write over a list that is not valid");
 
   // One person, or none: Yonder works as for one person.
-  config({ people: [PIERRE] });
+  config({ people: [ALEX] });
   await Bun.sleep(50);
   assert((await people(M)).people.length === 0 && (await ids(M)) === everyone, "one person: no switch and no filter");
   const file = JSON.parse(readFileSync(join(CONFIG, "config.json"), "utf8"));
