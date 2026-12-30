@@ -7,12 +7,13 @@ import { SOUND_KEYS } from "./sounds";
 // The settings of the phone that the computer also holds (/phone-config of the bridge), so that an agent there can change
 // them. The look (LOOK_KEYS) belongs to this phone: the computer keeps one copy for each phone (looks.json), and the look
 // goes with the phone to each computer. The other keys are in phone.json, which all the phones of a computer share. The
-// values are the strings of localStorage. `ui` is the screen in use (src/look.ts). `appsView` is "list" or "grid", for the Canvas tab. Face lock is not one of them: it needs an unlock on the phone first. The microphone is an ID of one device.
+// values are the strings of localStorage. `ui` is the screen in use (src/look.ts). `appsView` is "list" or "grid", for the
+// Canvas tab. Face lock is not one of them: it needs an unlock on the phone first. The microphone is an ID of one device.
 // `environment` is no setting but a one-time order: the name of another paired computer, such as "Mac mini", to switch
 // the phone to.
 // The Show list of the computers and the wake word are settings of one device (`"store": "device"` in bridge/settings/),
-// so they stay in the localStorage of each device and never go into phone.json. Else a change on one phone goes to every phone through phone.json, every phone can tell each
-// computer to forget the others, and other_computer then finds no computer.
+// so they stay in the localStorage of each device and never go into phone.json. Else a change on one phone goes to every
+// phone through phone.json, every phone can tell each computer to forget the others, and other_computer then finds no computer.
 // `onboarded` is "on" when the Agent and the Look steps of the first run (src/Setup.tsx) ended or were skipped, once for each computer.
 // `push` is the Notifications switch of the iPhone (src/bridge.ts), so that an agent on the Mac can turn the pushes off.
 // `sound.<event>` is the pack of each sound (src/sounds.ts), and `orb` the orb of the talk button (src/orbs.ts), kept
@@ -37,7 +38,7 @@ const post = (patch: object, moved = false) =>
   bridgeFetch(`/phone-config${moved ? "?moved" : ""}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).then((r) => r.json());
 
 async function sync() {
-  // The quick action "Default screen" (src/front.ts) clears the custom look of the computer, `ui` in phone.json.
+  // The quick action "Default screen" (src/front.ts) clears `ui`, also in the copy on the computer.
   if (localStorage.getItem("clearLook")) await post({ ui: null }).then(() => localStorage.removeItem("clearLook"));
   // `own`: the computer keeps the look of each phone. A bridge from before has one look for all of its phones and gives no
   // `own`, so there a phone with a look of its own leaves the look of the file alone.
@@ -63,6 +64,7 @@ async function sync() {
   const patch: Record<string, string | null> = {};
   let changed = false;
   for (const key of KEYS) {
+    // A bridge from before: the look of its file belongs to all of its phones.
     if (!own && localStorage.getItem(OWN) && LOOK_KEYS.includes(key)) continue;
     const value = norm(file[key]);
     if (keep && LOOK_KEYS.includes(key)) patch[key] = localStorage.getItem(key);
