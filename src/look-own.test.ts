@@ -109,6 +109,20 @@ test("a bridge from before does not change the look of the phone, and does not g
   await sync();
   expect([store.get("ui"), on.phone.ui, store.get("stt")]).toEqual(["dots", "terminal", "whisper"]);
 });
+test("an older front end on an older computer does not change the look of the phone for good", async () => {
+  account = { token: "t", account: { email: "a@test" } };
+  go(computer());
+  store.set("ui", "dots");
+  await sync();
+  // The older front end runs there: it takes the shared look and writes only its own keys. Then the phone goes on.
+  store.set("ui", "terminal");
+  store.set("theme", "light");
+  go(computer({ phone: { ui: "omarchy" } }));
+  const later = await import("./phone-config?later" as string); // A new run of the app.
+  later.syncPhoneConfig(() => {});
+  await Bun.sleep(20);
+  expect([store.get("ui"), store.get("theme"), on.looks.A.ui, backup.data["phone:ui"].v]).toEqual(["dots", undefined, "dots", "dots"]);
+});
 test("the account gives its look back to a new phone, and the computer gets it", async () => {
   account = { token: "t", account: { email: "a@test" } };
   backup = { version: 3, data: { "phone:ui": { v: "chat", at: 50 }, "phone:usageBar": { v: false, at: 50 }, "config:accent": { v: "#fff", at: 9 }, "screen:chat": { v: { name: "Chat" }, at: 9 } } };

@@ -22,8 +22,11 @@ export const KEYS = [...LOOK_KEYS, "voiceProvider", "brainModel", "stt", "tts", 
 // The values of the computer at the last sync, to tell a change there from a change on this phone. Each computer has its
 // own, so a switch of the computer forgets them (PER_MAC in src/link.ts).
 const SEEN = "phoneConfigSeen";
-// Set when this phone has a look of its own. A new phone has none, and starts with the look of its first computer.
+// The look of this phone at its last sync with a computer that keeps the look of each phone. A new phone has none, and
+// starts with the look of its first computer.
 const OWN = "lookOwn";
+// This run of the app wrote OWN, so no older front end ran since then.
+let ran = false;
 
 // A value of the file as localStorage keeps it: true and false are "on" and "off", as for usageBar and wake.
 const norm = (v: unknown) => (v === undefined || v === null ? null : typeof v === "boolean" ? (v ? "on" : "off") : String(v));
@@ -63,6 +66,11 @@ async function sync() {
   const keep = !!own && (seen ? own.new : !!localStorage.getItem(OWN));
   const patch: Record<string, string | null> = {};
   let changed = false;
+  // An older computer serves an older front end, which puts its shared look on this phone. So the phone takes its own look
+  // back before it gives it to the next computer.
+  if (keep && !ran)
+    for (const [key, v] of Object.entries(JSON.parse(localStorage.getItem(OWN) ?? "{}") as Record<string, string | null>))
+      if (localStorage.getItem(key) !== v) v === null ? localStorage.removeItem(key) : localStorage.setItem(key, v), (changed = true);
   for (const key of KEYS) {
     // A bridge from before: the look of its file belongs to all of its phones.
     if (!own && localStorage.getItem(OWN) && LOOK_KEYS.includes(key)) continue;
@@ -80,10 +88,10 @@ async function sync() {
   // A new phone took the look of the computer above. It is the look of this phone from now on.
   if (own?.new) for (const key of LOOK_KEYS) patch[key] = localStorage.getItem(key);
   const next = Object.keys(patch).length ? await post(patch, keep) : file;
-  if (own) localStorage.setItem(OWN, "1");
   // The computer gives the version that its own copy of the screen has. A pick since the post stays.
   const ui = norm(next.ui);
   if (own && patch.ui && ui && ui !== patch.ui && localStorage.getItem("ui") === patch.ui) (localStorage.setItem("ui", ui), (changed = true));
+  if (own) (localStorage.setItem(OWN, JSON.stringify(Object.fromEntries(LOOK_KEYS.map((k) => [k, localStorage.getItem(k)])))), (ran = true));
   localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, norm(next[k])]))));
   // A pack that an agent installed comes with its choice, so the list of packs loads again before the sounds warm.
   if (changed) (void loadSoundPacks(), apply());

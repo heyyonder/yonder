@@ -149,8 +149,9 @@ The code: `src/phone-config.ts`, `src/look-cloud.ts`, `src/look-sync.ts`, `bridg
   (`cloudScreen`).** So a person sees their own screen on the computer of another person. Limit: two people with a
   screen of the same name on one computer share that screen, because `themes/` has one folder for each name.
 - **The bridge gives the version of a screen (`screenHere`).** Each computer numbers the versions in its own way.
-- **A phone leaves the look of a bridge from before alone.** That bridge has one look for all of its phones. Limit: such
-  a bridge can also serve an older screen, which takes the shared look, and the phone then keeps that look.
+- **A phone leaves the look of a bridge from before alone.** That bridge has one look for all of its phones, and it can
+  also serve an older front end, which puts the shared look on the phone. So the phone keeps its own look in `lookOwn`,
+  which an older front end does not write, and takes it back at the next computer.
 - Limit: a page sends plain JSON to yonder.so, 2 MB at most. A backup with the pages of an older bridge can be larger,
   and the look of the phone then does not go up.
 

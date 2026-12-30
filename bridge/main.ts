@@ -9329,12 +9329,11 @@ Bun.serve({
       const own = isPhone(device);
       if (req.method === "POST") {
         const patch = (await req.json()) ?? {};
-        if (own) {
-          const { look, shared } = Looks.split(patch);
-          if (look.ui) look.ui = screenHere(look.ui, url.searchParams.has("moved"));
-          if (Object.keys(look).length) editLook([device], look);
-          if (Object.keys(shared).length) editJson(PHONE_FILE, (c) => void Looks.patch(c, shared));
-        } else editJson(PHONE_FILE, (c) => void Looks.patch(c, patch));
+        // The first run on the computer (src/Setup.tsx) and an agent change the devices of their person, as customize does.
+        const { look, shared } = Looks.split(patch);
+        if (look.ui) look.ui = screenHere(look.ui, url.searchParams.has("moved"));
+        if (Object.keys(look).length) editLook(devicesFor(device, personFor(device)), look);
+        if (Object.keys(shared).length) editJson(PHONE_FILE, (c) => void Looks.patch(c, shared));
       }
       try {
         const phone = existsSync(PHONE_FILE) ? JSON.parse(readFileSync(PHONE_FILE, "utf8")) : {};

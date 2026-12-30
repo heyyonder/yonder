@@ -104,6 +104,9 @@ try {
   assert((await call(M, "customize", { action: "list" })).in_use === "muse", "the screen in use of Marco is the one of his phone");
   await use("", "customize", { action: "use", screen: "big" });
   assert((await look(P)).ui === "big" && (await look("")).ui === "big" && (await look(M)).ui === "muse", "an order of an agent of the main person changes their phone and the window");
+  await look("mac", { ui: "terminal" });
+  assert((await look(P)).ui === "terminal" && (await look(M)).ui === "muse", "the first run on the computer changes the phone of the main person only");
+  await look("", { ui: "big" });
   await look(M, { stt: null });
   assert(!("stt" in (await look(P))), "the phones still share the speech model");
   // A screen of the user: the version is the one of this computer, and a delete sends each phone back to the default.
